@@ -2141,7 +2141,7 @@ function newPlan(editPl,preset){if(!(editPl&&editPl.type==="custom"))editPl=null
   openSheet(`<h2>➕ New plan</h2>
   <div class="htabs" id="npT"><button class="tab on" data-t="khatm">Khatm</button><button class="tab" data-t="daily">Daily</button><button class="tab" data-t="weekly">Weekly</button><button class="tab" data-t="hifz">Hifz</button><button class="tab" data-t="custom">✏️ Custom</button></div><div id="npB"></div>`);
   const sel=new Set([67]);let type=editPl?"custom":preset==="listen"?"custom":preset||"khatm";
-  const cu=editPl?{mode:editPl.mode||"read",name:editPl.name||"",days:[...(editPl.days||[])],items:editPl.items.map(x=>({...x}))}:{name:"",days:[],items:[]};if(preset==="listen"&&!editPl)cu.mode="listen";
+  const cu=editPl?{mode:editPl.mode||"read",name:editPl.name||"",rc:editPl.rc||"",days:[...(editPl.days||[])],items:editPl.items.map(x=>({...x}))}:{name:"",rc:"",days:[],items:[]};if(preset==="listen"&&!editPl)cu.mode="listen";
   const surahOpts=(v)=>core.chapters.map(c=>`<option value="${c.id}" ${c.id===v?"selected":""}>${c.id}. ${esc(c.n)}</option>`).join("");
   const draw=()=>{
     document.querySelectorAll("#npT .tab").forEach(x=>x.classList.toggle("on",x.dataset.t===type));
@@ -2153,6 +2153,7 @@ function newPlan(editPl,preset){if(!(editPl&&editPl.type==="custom"))editPl=null
       <h3>Name</h3><input id="cuName" value="${esc(cu.name)}" placeholder="e.g. Morning reading" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">
       <h3>Type</h3><div class="chips"><button class="chk ${cu.mode!=="listen"?"on":""}" data-cm="read">${cu.mode!=="listen"?"✓":"○"} 📖 Reading</button><button class="chk ${cu.mode==="listen"?"on":""}" data-cm="listen">${cu.mode==="listen"?"✓":"○"} 🎧 Listening</button></div>
       <div class="note" style="margin:4px 0 0">${cu.mode==="listen"?"🎧 Plays everything below one after another automatically (also with the screen off). Your place is saved by itself.":"📖 Read each part; save your place with 💾. Audio stops at the end of each part."}</div>
+      ${cu.mode==="listen"?`<h3>🎙 Reciter (qari) for this plan</h3><select id="cuRc"><option value="">Same as Listen tab${S.reciter&&installed[S.reciter]?" ("+esc(installed[S.reciter].name)+")":""}</option>${Object.values(installed).filter(r=>r.type==="timing").map(r=>`<option value="${esc(r.id)}" ${cu.rc===r.id?"selected":""}>${esc(r.name)}</option>`).join("")}</select>${Object.values(installed).filter(r=>r.type==="timing").length<2?`<div class="note" style="margin:4px 0 0;font-size:12px">Add more reciters in 🎧 Listen → Change to give each plan a different reciter.</div>`:""}`:""}
       <h3>Days</h3><div class="chips"><button class="chk ${!cu.days.length?"on":""}" data-cd="all">${!cu.days.length?"✓":"○"} Every day</button>${WD.map((w,d)=>`<button class="chk ${cu.days.includes(d)?"on":""}" data-cd="${d}">${cu.days.includes(d)?"✓":"○"} ${w.slice(0,3)}</button>`).join("")}</div>
       <h3>What to read</h3>${cu.items.length?cu.items.map((it,j)=>`<div class="cuit"><span>${j+1}. ${esc(itemLabel(it))}</span><button class="ib x" data-cx="${j}" aria-label="Remove">×</button></div>`).join(""):`<div class="note">Nothing added yet.</div>`}
       <div class="cuadd"><select id="cuCh">${surahOpts(cu.pick||1)}</select>
@@ -2163,6 +2164,7 @@ function newPlan(editPl,preset){if(!(editPl&&editPl.type==="custom"))editPl=null
     B.innerHTML+=`<button class="btn" id="npGo">${editPl?"💾 Save changes":"Add plan"}</button>`;
     if(type==="custom"){
       B.querySelectorAll("[data-cm]").forEach(b=>b.onclick=()=>{cu.name=$("#cuName").value;cu.mode=b.dataset.cm;draw()});
+      const rcS=$("#cuRc");if(rcS)rcS.onchange=()=>{cu.rc=rcS.value};
       B.querySelectorAll("[data-cd]").forEach(b=>b.onclick=()=>{cu.name=$("#cuName").value;const d=b.dataset.cd;if(d==="all")cu.days=[];else{const n=+d;cu.days=cu.days.includes(n)?cu.days.filter(x=>x!==n):[...cu.days,n].sort()}draw()});
       B.querySelectorAll("[data-cx]").forEach(b=>b.onclick=()=>{cu.name=$("#cuName").value;cu.items.splice(+b.dataset.cx,1);draw()});
       $("#cuCh").onchange=e=>{cu.name=$("#cuName").value;cu.pick=+e.target.value;draw()};
@@ -2178,8 +2180,9 @@ function newPlan(editPl,preset){if(!(editPl&&editPl.type==="custom"))editPl=null
       if(type==="khatm"){if(plans.some(p=>p.type==="khatm"&&!p.done)&&!confirm("A Khatm plan already exists. Add another?"))return;pl={type,days:+$("#npDays").value,start:dstr(),cnt:0}}
       else if(type==="daily"||type==="weekly"){if(!sel.size)return toast("Pick at least one surah");pl={type,surahs:[...sel].sort((a,b)=>a-b)};if(type==="weekly")pl.day=+$("#npDay").value}
       else if(type==="custom"){if(!cu.items.length)return toast("Add at least one surah or ayah range");cu.name=$("#cuName").value.trim();
-        if(editPl){Object.assign(editPl,{name:cu.name,mode:cu.mode||"read",days:cu.days,items:cu.items});delete editPl.pos;delete editPl.lpos;save(pk("plans"),plans);closeSheet();renderHome();toast("✓ Plan updated");return}
-        pl={type,name:cu.name,mode:cu.mode||"read",days:cu.days,items:cu.items}}
+        const rc=cu.mode==="listen"&&cu.rc&&installed[cu.rc]&&installed[cu.rc].type==="timing"?cu.rc:undefined;
+        if(editPl){Object.assign(editPl,{name:cu.name,mode:cu.mode||"read",days:cu.days,items:cu.items});if(rc)editPl.rc=rc;else delete editPl.rc;delete editPl.pos;delete editPl.lpos;save(pk("plans"),plans);closeSheet();renderHome();toast("✓ Plan updated");return}
+        pl={type,name:cu.name,mode:cu.mode||"read",days:cu.days,items:cu.items};if(rc)pl.rc=rc}
       else pl={type,ch:+$("#npCh").value,per:+$("#npPer").value};
       plans.push(pl);save(pk("plans"),plans);closeSheet();hTab=pl.type==="hifz"?"learn":pl.type==="custom"&&pl.mode==="listen"?"listen":"today";renderHome();toast("✓ Plan added");
     };
@@ -2933,7 +2936,7 @@ async function recordReel(ch,a,b,theme,trId){
 }
 
 /* ================= V8: VERSION, DIAGNOSTICS ================= */
-const APP_VER="15.1.0".startsWith("__")?"dev":"15.1.0";
+const APP_VER="15.1.1".startsWith("__")?"dev":"15.1.1";
 function logErr(msg){try{const L=load("nq8_err")||[];L.push({t:new Date().toISOString(),m:String(msg).slice(0,400),v:APP_VER});while(L.length>30)L.shift();save("nq8_err",L)}catch(e){}}
 window.addEventListener("error",e=>logErr((e.message||"error")+" @"+(e.filename||"").split("/").pop()+":"+(e.lineno||"")));
 window.addEventListener("unhandledrejection",e=>logErr("promise: "+(e.reason&&(e.reason.message||e.reason))));
@@ -2972,7 +2975,7 @@ function msnArt(){if(msnArtUrl)return msnArtUrl;try{const c=document.createEleme
   msnArtUrl=c.toDataURL("image/png")}catch(e){}return msnArtUrl}
 async function msnMeta(){if(!msnOn()||!msnReady)return;let title="",artist="";
   if(adaId!=null){const h=HISN.find(x=>x.id===adaId);title=(h?h.t:"Adhkar")+(h&&h.n>1?" ×"+h.n:"");artist=(meMode==="e"?"Evening":"Morning")+" adhkar"+(adaQ?` · ${adaQ.indexOf(adaId)+1}/${adaQ.length}`:"")}
-  else if(MIN){const s=MIN.q[MIN.qi];title=chName(s.ch)+" · Ayah "+(MIN.ai||s.a);artist=installed[S.reciter]?.name||""}
+  else if(MIN){const s=MIN.q[MIN.qi];title=chName(s.ch)+" · Ayah "+(MIN.ai||s.a);artist=installed[MIN.rc||S.reciter]?.name||""}
   else if(cur){title=cur.c.n+(cur.idx>=0?" · Ayah "+(cur.idx+1):"");artist=installed[cur.tp]?.name||""}else return;
   if(title+"|"+artist===msnLast)return;msnLast=title+"|"+artist;
   try{const art=msnArt();await MSN.setMetadata({title,artist,album:"Noor Quran",artwork:art?[{src:art,sizes:"256x256",type:"image/png"}]:[]})}catch(e){logErr("mediasession meta "+(e.message||e))}}
@@ -3490,7 +3493,7 @@ function rangeEnd(){if(!PS||PS.item==null)return;const it=PS.pl.items[PS.item];
   au.pause();if(cur&&it&&cur.idx!==it.b-1&&cur.ch===it.ch)setActive(it.b-1,-1,false);planSave(true);toast("✓ Range finished: "+itemLabel(it))}
 // 🎧 listening plan: play every chosen surah / ayah range one after another
 async function listenStart(pl,j,v){const its=pl.items.slice(j);if(!its.length)return;
-  await mpPlay(its.map(it=>({ch:it.ch,a:it.a,b:it.b})),{gap:1500,startAi:v||its[0].a,plan:pl,planJ:j,onEnd:()=>{pl.lpos=null;save(pk("plans"),plans);mpStop();toast("✓ "+(pl.name||"Playlist")+" finished")}})}
+  await mpPlay(its.map(it=>({ch:it.ch,a:it.a,b:it.b})),{gap:1500,startAi:v||its[0].a,plan:pl,planJ:j,rc:pl.rc||null,onEnd:()=>{pl.lpos=null;save(pk("plans"),plans);mpStop();toast("✓ "+(pl.name||"Playlist")+" finished")}})}
 async function listenNext(){if(!PS||PS.adv)return;PS.adv=1;const pl=PS.pl;const j=PS.item+1;
   if(j>=pl.items.length){au.pause();pl.lpos=null;pl.ldone=dstr();saveProg();saveResume(true);toast("✓ Listening plan finished — MashaAllah");PS=null;updPbar();if(isShown("home"))renderToday();return}
   pl.lpos={j,v:pl.items[j].a};saveProg();saveResume(true);toast("▶ Next: "+itemLabel(pl.items[j]));await listenStart(pl,j)}
@@ -4343,7 +4346,7 @@ function ramadanNotifs(){
     const nx=hijri(new Date(d.getTime()+86400000));if(rs.qadr&&nx&&nx.m===9&&nx.d>=21&&nx.d%2){const at=new Date(t.isha.getTime()+20*60000);if(at>new Date())out.push({id:hashId("rqd"+dstr(d)),title:`✨ Night ${nx.d} of Ramadan`,body:`Seek Laylat al-Qadr tonight. ${QADR_DUA[1]}`,largeBody:`${QADR_DUA[0]}\n${QADR_DUA[1]}\n${QADR_DUA[2]}`,schedule:{at,allowWhileIdle:true},extra:{ram:1}})}}
   return out;
 }
-setInterval(()=>{document.querySelectorAll("[data-cd]").forEach(el=>{const at=+el.dataset.cd;if(at>Date.now())el.textContent=untilStr(new Date(at));else if(el.textContent!=="Now"){el.textContent="Now";if(isShown("home"))renderToday()}})},30000);
+setInterval(()=>{document.querySelectorAll("[data-cd]").forEach(el=>{const at=+el.dataset.cd;if(!(at>1e11))return;if(at>Date.now())el.textContent=untilStr(new Date(at));else if(el.textContent!=="Now"){el.textContent="Now";if(isShown("home"))renderToday()}})},30000);
 
 /* ================= V15.3: HOME SCREEN WIDGET DATA ================= */
 let wgLast=0;
@@ -4636,7 +4639,7 @@ function recSheet(){const L=Object.values(installed).filter(p=>p.type==="timing"
   setSheet(`<h2>🎙 Reciter</h2><div class="mlist">${L.map(p=>{const n=audioIdx[p.id]?Object.keys(audioIdx[p.id]).length:0;return `<button data-rc="${p.id}"><i>${p.id===S.reciter?"✓":"🎙"}</i><span><b>${esc(p.name)}</b><small>${n?n+" / 114 offline":"Streams online"}</small></span></button>`}).join("")}</div>`);
   $("#sheet").onclick=async e=>{const b=e.target.closest("[data-rc]");if(!b)return;const id=b.dataset.rc;closeSheet();if(id===S.reciter)return;
     S.reciter=id;saveSet();toast("🎙 "+installed[id].name);recChip();
-    if(MIN){const wasP=!MPA.paused;clearTimeout(MIN.gapT);MIN.srcCh=null;MIN.resumeAi=MIN.ai;MPA.pause();await mpLoad();if(!wasP)MPA.pause();return}
+    if(MIN){MIN.rc=null;const wasP=!MPA.paused;clearTimeout(MIN.gapT);MIN.srcCh=null;MIN.resumeAi=MIN.ai;MPA.pause();await mpLoad();if(!wasP)MPA.pause();return}
     if(cur&&isShown("reader")){const wasP=playing(),i=Math.max(0,cur.idx);au.pause();await openSurah(cur.ch,i+1,true);if(wasP)seekAyah(i,true);return}
     if(cur&&mainBarOn)toast("New reciter starts when you open the reader again")}}
 function recChip(){const r=$("#miRc");if(r){const n=installed[S.reciter]?.name||"";r.textContent="🎙 "+(n.split(/[\s-]/)[0]||"")}const rn=$("#rName");if(rn&&cur)rn.textContent=S.reciter&&installed[S.reciter]?installed[S.reciter].name:"No reciter"}
@@ -4728,8 +4731,8 @@ function readerQueueNext(){if(!RQ||RQ.qi>=RQ.q.length-1){RQ=null;return false}RQ
   setTimeout(async()=>{try{if(!RQ)return;if(!cur||cur.ch!==n.ch)await openSurah(n.ch,n.a,true);cur.stopAt=n.b-1;seekAyah(n.a-1,true)}finally{rdBusy=0}},document.hidden?600:(RQ.gap||1500));return true}
 function mpNext(){if(!MIN)return;const my=MIN;clearTimeout(my.gapT);my.wait=0;const s=my.q[my.qi];if(my.ai<s.b){my.ai++;mpText();MPA.currentTime=my.tm[my.ai-1][0]/1000;MPA.play().catch(()=>{});mpUI();return}
   if(my.qi<my.q.length-1){my.qi++;mpLoad()}else mpStop()}
-async function mpFgs(){if(!MIN)return;const s=MIN.q[MIN.qi];const title="Noor Quran — "+chName(s.ch)+" "+s.ch+":"+(MIN.ai||s.a);const body=(MIN.q.length>1?`${MIN.qi+1}/${MIN.q.length} · `:"")+(installed[S.reciter]?.name||"Recitation");
-  try{if("mediaSession" in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:chName(s.ch)+" "+s.ch+":"+(MIN.ai||s.a),artist:installed[S.reciter]?.name||"",album:"Noor Quran"});
+async function mpFgs(){if(!MIN)return;const s=MIN.q[MIN.qi];const title="Noor Quran — "+chName(s.ch)+" "+s.ch+":"+(MIN.ai||s.a);const body=(MIN.q.length>1?`${MIN.qi+1}/${MIN.q.length} · `:"")+(installed[MIN.rc||S.reciter]?.name||"Recitation");
+  try{if("mediaSession" in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:chName(s.ch)+" "+s.ch+":"+(MIN.ai||s.a),artist:installed[MIN.rc||S.reciter]?.name||"",album:"Noor Quran"});
     navigator.mediaSession.setActionHandler("play",()=>MPA.play());navigator.mediaSession.setActionHandler("pause",()=>MPA.pause());navigator.mediaSession.setActionHandler("nexttrack",mpNext);navigator.mediaSession.setActionHandler("previoustrack",mpPrev)}}catch(e){}
   if(!FGS||S.bgPlay===false||load("nq10_noFgs")||msnOn())return;
   const opt={id:4711,title,body,smallIcon:"ic_stat_noor",silent:true,notificationChannelId:"playback",serviceType:2,buttons:fgsBtns(true)};
@@ -4737,20 +4740,21 @@ async function mpFgs(){if(!MIN)return;const s=MIN.q[MIN.qi];const title="Noor Qu
     if(fgsOn){fgsMode="mini";await fgsUpd(opt)}else{save("nq8_bc","fgs");await fgsSt(opt);fgsOn=true;fgsMode="mini";if(load("nq8_bc")==="fgs")save("nq8_bc","")}}catch(e){save("nq8_bc","");logErr("mini fgs: "+(e.message||e))}}
 // queue: array of refs like "2:255", "2:285-286", or {ch,a,b}
 async function mpPlay(refs,opts){opts=opts||{};
-  if(!S.reciter||!installed[S.reciter]){toast("Choose a reciter first (🎧 Listen)");return}
+  const rc=opts.rc&&installed[opts.rc]&&installed[opts.rc].type==="timing"?opts.rc:null; // v15.1: a listening plan can have its own reciter
+  if(!rc&&(!S.reciter||!installed[S.reciter])){toast("Choose a reciter first (🎧 Listen)");return}
   try{$("#au").pause()}catch(e){}qStopAll&&qStopAll();
   const q=refs.map(r=>{if(typeof r==="object")return r;const [c,rest]=String(r).split(":");const [a,b]=rest.split("-").map(Number);return {ch:+c,a,b:b||a}});
   if(MIN)clearTimeout(MIN.gapT);
-  MIN={q,qi:0,ai:q[0].a,rep:opts.rep||1,repLeft:opts.rep||1,lr:!!opts.lr,speed:load("nq15_mpsp")||1,gap:opts.gap??(q.length>1?2000:0),srcCh:null,card:opts.card||null,onItem:opts.onItem||null,resumeAi:opts.startAi||0,onEnd:opts.onEnd||null,ls:!!opts.ls,plan:opts.plan||null,planJ:opts.planJ||0};ipClear();
+  MIN={q,qi:0,ai:q[0].a,rep:opts.rep||1,repLeft:opts.rep||1,lr:!!opts.lr,speed:load("nq15_mpsp")||1,gap:opts.gap??(q.length>1?2000:0),srcCh:null,card:opts.card||null,onItem:opts.onItem||null,resumeAi:opts.startAi||0,onEnd:opts.onEnd||null,ls:!!opts.ls,plan:opts.plan||null,planJ:opts.planJ||0,rc};ipClear();
   mpBar();mpUI();await mpLoad();
 }
 async function mpLoad(){const my=MIN;if(!my)return;my.loading=1;try{await mpLoad0(my)}finally{my.loading=0;kaSync()}}
 async function mpLoad0(my){if(MIN!==my)return;const s=my.q[my.qi];
-  const p=await getPack(S.reciter).catch(()=>null);const su=p?.data?.surahs?.[s.ch];
+  const p=await getPack((my.rc||S.reciter)).catch(()=>null);const su=p?.data?.surahs?.[s.ch];
   if(!su||!su.v||!su.v[s.a-1]){toast("No timing for this ayah with this reciter");mpStop();return}
   my.tm=su.v;
   if(my.srcCh!==s.ch){let src=null;
-    if(audioIdx[S.reciter]?.[s.ch]){try{src=await Store.src(`audio/${S.reciter}/${s.ch}.mp3`);if(src.includes("_capacitor_file_")||window.__blobAll)src=URL.createObjectURL(await (await fetch(src)).blob())}catch(e){src=null}}
+    if(audioIdx[(my.rc||S.reciter)]?.[s.ch]){try{src=await Store.src(`audio/${(my.rc||S.reciter)}/${s.ch}.mp3`);if(src.includes("_capacitor_file_")||window.__blobAll)src=URL.createObjectURL(await (await fetch(src)).blob())}catch(e){src=null}}
     if(!src&&su.u){if(!navigator.onLine){toast("Download this surah's audio to play offline");mpStop();return}src=su.u}
     if(!src){toast("No audio for this surah");mpStop();return}
     if(MIN!==my)return;MPA.src=src;my.srcCh=s.ch;await new Promise(r=>{MPA.onloadedmetadata=r;setTimeout(r,4000)})}
@@ -4896,8 +4900,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-mplay]");i
     onItem:ck?()=>{const x=document.querySelector(`[data-cnt="${ck}"]`);if(x&&!x.closest(".adk.ok"))x.click()}:null})},true);
 
 TA_RULES.push([/^↩ Read skipped · (.+)$/,"↩ விட்டதை ஓது · $1"],[/^↩ Skipped: (.+)$/,"↩ விட்டது: $1"],[/^⏭ Continue · (.+)$/,"⏭ தொடர் · $1"]);
-Object.assign(TA_MAP,{"✨ 99 Names":"✨ 99 பெயர்கள்","📊 Count my reading (without audio)":"📊 என் ஓதலை எண்ணு (ஆடியோ இல்லாமல்)","Automatic — counts ayahs as I read them on screen":"தானாக — திரையில் ஓதுவதை எண்ணும்","Tap mode — I tap ✓ Next after each ayah":"Tap முறை — ✓ அடுத்தது அழுத்துவேன்","Off — only what I mark myself":"நிறுத்து — நான் குறிப்பதை மட்டும்","Any time: long-press an ayah number → ✓ Read up to here.":"எப்போதும்: ஆயத் எண்ணை நீண்ட நேரம் அழுத்துங்கள் → ✓ இங்கே வரை ஓதினேன்.","✓ Read up to here":"✓ இங்கே வரை ஓதினேன்","From ayah":"ஆயத்","✓ Mark as read":"✓ ஓதியதாகக் குறி","From ayah 1":"ஆயத் 1 முதல்","Only this ayah":"இந்த ஆயத் மட்டும்","✓ Already counted":"✓ ஏற்கனவே எண்ணப்பட்டது","Tip: long-press the ayah number → ✓ Read up to here":"குறிப்பு: ஆயத் எண்ணை நீண்ட நேரம் அழுத்துங்கள் → ✓ இங்கே வரை ஓதினேன்"});
-TA_MAP["✓ Next"]="✓ அடுத்தது";TA_RULES.push([/^· (\d+) today$/,"· இன்று $1"],[/^to (\d+)$/,"$1 வரை"],[/^(.+) · up to ayah$/,"$1 · இந்த ஆயத் வரை:"],[/^✓ (.+) completed · (\d+) ayahs today$/,"✓ $1 முடிந்தது · இன்று $2 ஆயத்கள்"]);
+Object.assign(TA_MAP,{"🎙 Reciter (qari) for this plan":"🎙 இந்த plan-க்கான காரி","Same as Listen tab":"Listen tab-இல் உள்ள அதே காரி","Add more reciters in 🎧 Listen → Change to give each plan a different reciter.":"ஒவ்வொரு plan-க்கும் வேறு காரி வேண்டுமென்றால், 🎧 Listen → Change மூலம் மேலும் காரிகளைச் சேர்க்கவும்.","✨ 99 Names":"✨ 99 பெயர்கள்","📊 Count my reading (without audio)":"📊 என் ஓதலை எண்ணு (ஆடியோ இல்லாமல்)","Automatic — counts ayahs as I read them on screen":"தானாக — திரையில் ஓதுவதை எண்ணும்","Tap mode — I tap ✓ Next after each ayah":"Tap முறை — ✓ அடுத்தது அழுத்துவேன்","Off — only what I mark myself":"நிறுத்து — நான் குறிப்பதை மட்டும்","Any time: long-press an ayah number → ✓ Read up to here.":"எப்போதும்: ஆயத் எண்ணை நீண்ட நேரம் அழுத்துங்கள் → ✓ இங்கே வரை ஓதினேன்.","✓ Read up to here":"✓ இங்கே வரை ஓதினேன்","From ayah":"ஆயத்","✓ Mark as read":"✓ ஓதியதாகக் குறி","From ayah 1":"ஆயத் 1 முதல்","Only this ayah":"இந்த ஆயத் மட்டும்","✓ Already counted":"✓ ஏற்கனவே எண்ணப்பட்டது","Tip: long-press the ayah number → ✓ Read up to here":"குறிப்பு: ஆயத் எண்ணை நீண்ட நேரம் அழுத்துங்கள் → ✓ இங்கே வரை ஓதினேன்"});
+TA_MAP["✓ Next"]="✓ அடுத்தது";TA_RULES.push([/^Same as Listen tab \((.+)\)$/,"Listen tab-இல் உள்ள அதே காரி ($1)"]);TA_RULES.push([/^· (\d+) today$/,"· இன்று $1"],[/^to (\d+)$/,"$1 வரை"],[/^(.+) · up to ayah$/,"$1 · இந்த ஆயத் வரை:"],[/^✓ (.+) completed · (\d+) ayahs today$/,"✓ $1 முடிந்தது · இன்று $2 ஆயத்கள்"]);
 TA_RULES.push([/^(\d+) ayahs · (\d+) new will be counted$/,"$1 ஆயத்கள் · $2 புதிதாக எண்ணப்படும்"],[/^✓ (\d+) ayahs counted · today (\d+)$/,"✓ $1 ஆயத்கள் எண்ணப்பட்டன · இன்று $2"]);
 Object.assign(TA_MAP,{"✓ Skipped ayahs done — tap ⏭ to continue the plan":"✓ விட்ட ஆயத்கள் முடிந்தன — திட்டத்தை தொடர ⏭ தொடுங்கள்","✓ Saved — read ayahs are counted":"✓ சேமிக்கப்பட்டது — ஓதிய ஆயத்கள் கணக்கில்"});
 Object.assign(TA_MAP,{"The number (×3, ×100…) is how many times to say it. The audio recites it once.":"எண் (×3, ×100…) = எத்தனை முறை சொல்ல வேண்டும். ஆடியோ ஒரு முறை மட்டும் ஓதும்.","The number (×3, ×100…) is how many times to say it. The audio recites it once. Adhkar with the evening wording (Amsayna…) have no audio, so Play all skips them.":"எண் (×3, ×100…) = எத்தனை முறை சொல்ல வேண்டும். ஆடியோ ஒரு முறை மட்டும் ஓதும். மாலை வாசகம் (அம்ஸைனா…) உள்ள திக்ருகளுக்கு ஆடியோ இல்லை; ▶ அனைத்தும் அவற்றைத் தவிர்க்கும்.","No audio for the evening wording — read it from the text":"மாலை வாசகத்துக்கு ஆடியோ இல்லை — உரையைப் பார்த்து ஓதுங்கள்","Last 3 ayahs of Al-Hashr":"அல்-ஹஷ்ர் கடைசி 3 ஆயத்கள்","Go":"போ","Type a number, or tap one. Gold = read.":"எண்ணை தட்டச்சு செய்யுங்கள் அல்லது தொடுங்கள். தங்கம் = ஓதியது.","Type an ayah number":"ஆயத் எண்ணை தட்டச்சு செய்யுங்கள்","No such surah":"அந்த சூரா இல்லை"});
