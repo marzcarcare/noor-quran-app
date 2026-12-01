@@ -1,8 +1,82 @@
 {
-  "note": "Edit this file to add or remove languages/reciters/tafsirs. IDs come from api.quran.com/api/v4/resources/translations and /resources/tafsirs",
-  "translations": [50, 133, 229, 20, 85, 22, 54, 97, 234, 80, 37],
-  "wordByWord": ["ta", "en", "ur"],
-  "tafsirs": [169, 817, 160, 16],
+  "note": "Edit this file to add or remove languages/reciters/tafsirs. 'translations'/'tafsirs' IDs come from api.quran.com; 'quranenc'/'quranencTafsir' keys come from quranenc.com/api/v1/translations/list",
+  "translations": [
+    50,
+    133,
+    229,
+    20,
+    85,
+    22,
+    54,
+    97,
+    234,
+    80,
+    37
+  ],
+  "wordByWord": [
+    "ta",
+    "en",
+    "ur"
+  ],
+  "tafsirs": [
+    169,
+    817,
+    160,
+    16
+  ],
   "reciters": "all",
-  "bundleInApp": ["tr-50", "tr-20", "wbw-ta", "tm-10", "script-tajweed", "script-indopak"]
+  "bundleInApp": [
+    "tr-50",
+    "tr-20",
+    "wbw-ta",
+    "tm-10",
+    "script-tajweed",
+    "script-indopak"
+  ],
+  "quranenc": [
+    "tamil_omar_brief",
+    "english_rwwad",
+    "english_hilali_khan",
+    "hindi_omari",
+    "bengali_rwwad",
+    "telugu_muhammad",
+    "kannada_hamza",
+    "gujarati_omari",
+    "punjabi_arif",
+    "assamese_rafeeq",
+    "sinhalese_mahir",
+    "french_montada",
+    "french_rashid",
+    "spanish_montada_eu",
+    "spanish_garcia",
+    "portuguese_nasr",
+    "german_bubenheim",
+    "german_rwwad",
+    "dutch_center",
+    "swedish_rwwad",
+    "romanian_project",
+    "albanian_nahi",
+    "bosnian_rwwad",
+    "serbian_rwwad",
+    "croatian_rwwad",
+    "lithuanian_rwwad",
+    "macedonian_group",
+    "turkish_rwwad",
+    "indonesian_complex",
+    "persian_ih",
+    "chinese_makin",
+    "japanese_saeedsato",
+    "swahili_rwwad",
+    "pashto_rwwad",
+    "kurdish_bamoki",
+    "uzbek_rwwad",
+    "azeri_musayev",
+    "vietnamese_rwwad",
+    "thai_rwwad",
+    "tagalog_rwwad"
+  ],
+  "quranencTafsir": [
+    "tamil_mokhtasar",
+    "english_mokhtasar"
+  ]
 }

@@ -106,6 +106,12 @@ for (const id of trIds) {
   const m = trMeta[id];
   await writePack({ id: "tr-" + id, type: "translation", resource: id, name: m.name, author: m.author_name, lang: String(m.language_name).toLowerCase() }, trData[id]);
 }
+// ---------- QuranEnc translations + short tafsirs (build-quranenc.mjs) ----------
+{
+  const { buildQuranEnc } = await import("./build-quranenc.mjs");
+  const verseCount = Object.fromEntries(chIds.map(ch => [ch, core.verses[ch].length]));
+  await buildQuranEnc({ CFG, chIds, verseCount, get, pool, writePack });
+}
 // ---------- word-by-word packs ----------
 const LN = { ta: "tamil", en: "english", ur: "urdu", ml: "malayalam" };
 for (const L of CFG.wordByWord || []) {
