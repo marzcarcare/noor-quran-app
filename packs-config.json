@@ -1,5 +1,5 @@
 {
-  "note": "Edit this file to add or remove languages/reciters/tafsirs. 'translations'/'tafsirs' IDs come from api.quran.com; 'quranenc'/'quranencTafsir' keys come from quranenc.com/api/v1/translations/list",
+  "note": "Edit this file to add or remove languages/reciters/tafsirs. 'translations'/'tafsirs' IDs come from api.quran.com; 'quranenc' keys from quranenc.com/api/v1/translations/list; 'quranencTafsir' = Al-Mukhtasar keys (a key QuranEnc does not have is skipped); 'quranencSaadi' = keys from quranenc.com/api/v1/tafsirs/list; 'everyayah' = extra reciters from everyayah.com/data/<folder> (built by the 'Build reciter audio' workflow)",
   "translations": [
     50,
     133,
@@ -31,7 +31,8 @@
     "wbw-ta",
     "tm-10",
     "script-tajweed",
-    "script-indopak"
+    "script-indopak",
+    "script-qpc"
   ],
   "quranenc": [
     "tamil_omar_brief",
@@ -77,6 +78,122 @@
   ],
   "quranencTafsir": [
     "tamil_mokhtasar",
-    "english_mokhtasar"
+    "english_mokhtasar",
+    "malayalam_mokhtasar",
+    "hindi_mokhtasar",
+    "urdu_mokhtasar",
+    "bengali_mokhtasar",
+    "telugu_mokhtasar",
+    "kannada_mokhtasar",
+    "gujarati_mokhtasar",
+    "assamese_mokhtasar",
+    "sinhalese_mokhtasar",
+    "french_mokhtasar",
+    "spanish_mokhtasar",
+    "portuguese_mokhtasar",
+    "german_mokhtasar",
+    "italian_mokhtasar",
+    "russian_mokhtasar",
+    "turkish_mokhtasar",
+    "bosnian_mokhtasar",
+    "serbian_mokhtasar",
+    "indonesian_mokhtasar",
+    "malay_mokhtasar",
+    "persian_mokhtasar",
+    "pashto_mokhtasar",
+    "kurdish_mokhtasar",
+    "uzbek_mokhtasar",
+    "chinese_mokhtasar",
+    "japanese_mokhtasar",
+    "korean_mokhtasar",
+    "vietnamese_mokhtasar",
+    "thai_mokhtasar",
+    "tagalog_mokhtasar",
+    "khmer_mokhtasar",
+    "swahili_mokhtasar"
+  ],
+  "quranencSaadi": [
+    "arabic_saadi",
+    "urdu_saadi",
+    "turkish_saadi",
+    "persian_saadi",
+    "indonesian_saadi",
+    "russian_saadi",
+    "swahili_saadi",
+    "chinese_saadi"
+  ],
+  "everyayah": [
+    {
+      "id": "maher",
+      "folder": "Maher_AlMuaiqly_64kbps",
+      "name": "Maher Al-Muaiqly",
+      "style": "Murattal"
+    },
+    {
+      "id": "ghamdi",
+      "folder": "Ghamadi_40kbps",
+      "name": "Saad Al-Ghamdi",
+      "style": "Murattal"
+    },
+    {
+      "id": "juhany",
+      "folder": "Abdullaah_3awwaad_Al-Juhaynee_128kbps",
+      "name": "Abdullah Awad Al-Juhany",
+      "style": "Murattal"
+    },
+    {
+      "id": "budair",
+      "folder": "Salah_Al_Budair_128kbps",
+      "name": "Salah Al-Budair",
+      "style": "Murattal"
+    },
+    {
+      "id": "ayyoub",
+      "folder": "Muhammad_Ayyoub_64kbps",
+      "name": "Muhammad Ayyoub",
+      "style": "Murattal"
+    },
+    {
+      "id": "hudhaify",
+      "folder": "Hudhaify_64kbps",
+      "name": "Ali Al-Hudhaify",
+      "style": "Murattal"
+    },
+    {
+      "id": "alijaber",
+      "folder": "Ali_Jaber_64kbps",
+      "name": "Ali Jaber",
+      "style": "Murattal"
+    },
+    {
+      "id": "basfar",
+      "folder": "Abdullah_Basfar_64kbps",
+      "name": "Abdullah Basfar",
+      "style": "Murattal"
+    },
+    {
+      "id": "qatami",
+      "folder": "Nasser_Alqatami_128kbps",
+      "name": "Nasser Al-Qatami",
+      "style": "Murattal"
+    },
+    {
+      "id": "ajamy",
+      "folder": "ahmed_ibn_ali_al_ajamy_128kbps",
+      "name": "Ahmed Al-Ajamy",
+      "style": "Murattal"
+    },
+    {
+      "id": "fares",
+      "folder": "Fares_Abbad_64kbps",
+      "name": "Fares Abbad",
+      "style": "Murattal"
+    },
+    {
+      "id": "jibreel",
+      "folder": "Muhammad_Jibreel_64kbps",
+      "name": "Muhammad Jibreel",
+      "style": "Murattal"
+    }
   ]
 }

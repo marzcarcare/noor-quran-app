@@ -61,6 +61,8 @@ const wbwLangs = [...new Set(["en", ...(CFG.wordByWord || [])])];
 const core = { chapters: [], verses: {} };
 const trData = Object.fromEntries(trIds.map(id => [id, {}]));
 const wbwData = {}, tlData = {}, indopak = {}, tajweed = {};
+const AR_BAD = /[A-Za-z0-9&;<>#]/;
+const arClean = s => String(s ?? "").replace(/[\uE000-\uF8FF\uFEFF]/g, "").replace(/[\u2002\u2003]/g, " ").replace(/ {2,}/g, " ").trim();
 
 for (const L of wbwLangs) {
   wbwData[L] = {};
@@ -75,8 +77,9 @@ for (const L of wbwLangs) {
         wbwData[L][v.verse_key] = words.map(w => w.translation?.text || "");
         if (L === "en") {
           tlData[v.verse_key] = words.map(w => w.transliteration?.text || "");
-          indopak[v.verse_key] = words.map(w => w.text_indopak || w.text_uthmani);
-          tajweed[v.verse_key] = words.map(w => w.text_uthmani_tajweed || w.text_uthmani);
+          // keep only clean Arabic: drop font-private symbols; a word with stray Latin letters or HTML entities falls back to plain Uthmani
+          indopak[v.verse_key] = words.map(w => { const t = arClean(w.text_indopak || ""); return t && !AR_BAD.test(t) ? t : arClean(w.text_uthmani); });
+          tajweed[v.verse_key] = words.map(w => { const t = w.text_uthmani_tajweed || ""; if (!t || AR_BAD.test(t.replace(/<[^>]*>/g, ""))) { if (t) console.warn("tajweed: bad text at", v.verse_key, JSON.stringify(t)); return arClean(w.text_uthmani); } return t.replace(/[\uE000-\uF8FF\uFEFF]/g, ""); });
           const pos = words.map(w => w.position);
           const item = { k: v.verse_key, w: words.map(w => w.text_uthmani), j: v.juz_number, pg: v.page_number, hz: v.hizb_number };
           const lns = words.map(w => w.line_number || 0); if (lns.some(Boolean)) item.ln = lns;
@@ -123,6 +126,26 @@ for (const L of CFG.wordByWord || []) {
 // ---------- script packs ----------
 await writePack({ id: "script-tajweed", type: "script", name: "Tajweed colour (Uthmani)", lang: "arabic", script: "tajweed" }, tajweed);
 await writePack({ id: "script-indopak", type: "script", name: "IndoPak script", lang: "arabic", script: "indopak" }, indopak);
+
+// ---------- Madinah Mushaf text + font (King Fahd Glorious Qur'an Printing Complex, Uthmanic Hafs v18) ----------
+// Source: the Complex's own developer data and font (fonts.qurancomplex.gov.sa), mirrored on GitHub so the build can fetch a fixed version.
+try {
+  const KF = CFG.kfgqpc || "https://raw.githubusercontent.com/thetruetruth/quran-data-kfgqpc/281dbbe8eed1370daa5a023b6cd81655cbfd6473/hafs";
+  const rows = await get(`${KF}/data/hafsData_v18.json`);
+  if (!Array.isArray(rows) || rows.length < 6000) throw new Error("hafs data missing");
+  const qpc = {}; let miss = [];
+  for (const r of rows) {
+    const ch = r.sora ?? r.sora_no, k = `${ch}:${r.aya_no}`, v = (core.verses[ch] || [])[r.aya_no - 1];
+    if (!v) continue;
+    const ws = String(r.aya_text).replace(/[\u00a0 ]*[\u0660-\u0669]+\s*$/, "").trim().split(/ +/);
+    if (ws.length === v.w.length && !ws.some(w => AR_BAD.test(w))) qpc[k] = ws; else miss.push(k);
+  }
+  console.log("Madinah Mushaf text:", Object.keys(qpc).length, "ayahs; plain Uthmani used for", miss.length, miss.join(" "));
+  await writePack({ id: "script-qpc", type: "script", name: "Madinah Mushaf (King Fahd Complex)", lang: "arabic", script: "qpc", author: "King Fahd Glorious Qur'an Printing Complex" }, qpc);
+  const fr = await fetch(`${KF}/font/hafs.18.woff2`);
+  if (!fr.ok) throw new Error("font HTTP " + fr.status);
+  await fs.writeFile(`${BUNDLE}/qpc-hafs.woff2`, Buffer.from(await fr.arrayBuffer()));
+} catch (e) { console.warn("Madinah Mushaf text/font skipped:", e.message); }
 
 // ---------- tafsir packs ----------
 const tfMeta = {};
@@ -174,6 +197,18 @@ for (const r of wanted) {
   if (!Object.keys(surahs).length) { console.warn("no audio for reciter", r.id); continue; }
   const name = r.translated_name?.name || r.name;
   await writePack({ id: "tm-" + r.id, type: "timing", reciter: r.id, name, style: r.style?.name || "", words: wordsOk, audioBytes }, { surahs });
+}
+
+// ---------- extra reciters from EveryAyah.com (built once by build-everyayah.mjs / audio.yml, kept in the packs release) ----------
+if ((CFG.everyayah || []).length && process.env.GITHUB_REPOSITORY) {
+  for (const r of CFG.everyayah) {
+    const url = `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/packs/tm-ea-${r.id}.json`;
+    try {
+      const p = await get(url);
+      if (!p?.manifest || !p?.data?.surahs) { console.log("EveryAyah reciter not built yet (run the 'Build reciter audio' workflow):", r.name); continue; }
+      await writePack(p.manifest, p.data);
+    } catch (e) { console.warn("EveryAyah pack", r.id, e.message); }
+  }
 }
 
 await fs.writeFile(`${OUT}/catalog.json`, JSON.stringify(catalog));
