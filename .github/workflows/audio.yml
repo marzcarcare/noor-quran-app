@@ -1,0 +1,37 @@
+name: Build reciter audio (EveryAyah)
+
+# Run by hand: GitHub → Actions → "Build reciter audio (EveryAyah)" → Run workflow.
+# Leave "reciters" empty to build every reciter in packs-config.json "everyayah" that is not built yet.
+# A reciter takes roughly 15–30 minutes; if time runs out, just run it again — finished reciters are skipped.
+on:
+  workflow_dispatch:
+    inputs:
+      reciters:
+        description: "Reciter ids to (re)build, comma separated (empty = all not built yet)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Join ayah files into surah files and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node build-everyayah.mjs "${{ github.event.inputs.reciters }}"
+      - name: Rebuild the app so the new reciters appear in its list
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}"
