@@ -1192,7 +1192,7 @@ async function dlAudio(pid,ch){
   enqueue({key:`au-${pid}-${ch}`,label:`${installed[pid].name} · Surah ${ch}`,group:"au-"+pid,run:async prog=>{
     await dlRetry(s.u,`audio/${pid}/${ch}.mp3`,prog);
     (audioIdx[pid]||(audioIdx[pid]={}))[ch]=1;save("nq2_aud",audioIdx);
-    if(cur&&cur.ch==ch&&cur.tp===pid)showAudioStat();
+    if(cur&&cur.ch==ch&&cur.tp===pid){showAudioStat();toLocalAudio()}
   }});
 }
 async function dlAllAudio(pid){const tp=await getPack(pid);if(!tp)return;Object.keys(tp.data.surahs).map(Number).sort((a,b)=>a-b).forEach(ch=>{if(!audioIdx[pid]?.[ch])dlAudio(pid,ch)})}
@@ -1390,6 +1390,21 @@ async function setupAudio(){
   if(cur.timings.length&&!cur.timings.some(t=>t&&t.segs.length))toast("This reciter has no word timing — only the ayah will highlight");
   if(!cur.timings.length)toast("No timing for this surah — create it in the Timing Editor");
   showAudioStat();setMediaSession();
+}
+/* v16.2: the surah was playing online and is now saved → continue from the saved copy at the same place
+   (online VBR files can't jump exactly; the saved copy can) */
+async function toLocalAudio(){
+  const a=$("#au");if(!cur||cur.local||!/^https?:/.test(a.src||""))return;
+  const my=cur,t=a.currentTime,run=playing();
+  try{let src=await Store.src(`audio/${cur.tp}/${cur.ch}.mp3`);if(cur!==my)return;
+    if(src.includes("_capacitor_file_")||window.__blobAll){const r=await fetch(src);if(!r.ok)throw new Error("HTTP "+r.status);const bl=await r.blob();if(cur!==my)return;src=URL.createObjectURL(bl)}
+    if(cur!==my||!/^https?:/.test(a.src||""))return;
+    const t2=a.currentTime,go=run?t2:t; // keep the place the app shows
+    a.src=src;a.playbackRate=S.speed;cur.local=true;
+    await new Promise(r=>{const f=()=>{a.removeEventListener("loadedmetadata",f);r()};a.addEventListener("loadedmetadata",f);setTimeout(f,4000)});
+    if(cur!==my)return;a.currentTime=go;if(run)a.play().catch(()=>{});
+    showAudioStat();
+  }catch(e){logErr("to local audio: "+(e.message||e))}
 }
 function showAudioStat(){
   const el=$("#aStat");if(!cur){el.innerHTML="";return}
@@ -3072,7 +3087,7 @@ async function recordReel(ch,a,b,theme,trId){
 }
 
 /* ================= V8: VERSION, DIAGNOSTICS ================= */
-const APP_VER="16.1.2".startsWith("__")?"dev":"16.1.2";
+const APP_VER="__APPVER__".startsWith("__")?"dev":"__APPVER__";
 function logErr(msg){try{const L=load("nq8_err")||[];L.push({t:new Date().toISOString(),m:String(msg).slice(0,400),v:APP_VER});while(L.length>30)L.shift();save("nq8_err",L)}catch(e){}}
 window.addEventListener("error",e=>logErr((e.message||"error")+" @"+(e.filename||"").split("/").pop()+":"+(e.lineno||"")));
 window.addEventListener("unhandledrejection",e=>logErr("promise: "+(e.reason&&(e.reason.message||e.reason))));
@@ -3458,22 +3473,49 @@ function quaInstall(slug){
 function quaRows(){
   const rows=QUA_ALLOW.filter(a=>!installed[quaId(a.slug)]).map(a=>{const id=quaId(a.slug);const m=quaMan?.rec?.[a.slug];
     const q=Q.running?.key==="pk-"+id||Q.items.some(t=>t.key==="pk-"+id);
-    return `<div class="pk"><div class="row"><div class="inf"><b>${esc(a.name)}</b><span><span class="hltag w">Word highlight</span>${esc(a.style)} · audio: ${esc(a.src)}${m&&m.q&&m.q!=="verified"?" · timing still being checked":""}</span></div>${q?`<span class="tag">⬇ Downloading…</span>`:`<button class="sb" data-qua="${a.slug}">⬇ Add</button>`}</div></div>`}).join("");
+    return `<div class="pk"><div class="row"><div class="inf"><b>${esc(a.name)}</b><span><span class="hltag w">Word highlight</span><span>${esc(a.style)}</span> · <span>${esc(a.src)}</span>${m&&m.q&&m.q!=="verified"?` · <span>timing still being checked</span>`:""}</span></div>${q?`<span class="tag">⬇ Downloading…</span>`:`<button class="sb" data-qua="${a.slug}">⬇ Add</button>`}</div></div>`}).join("");
   return `<div class="lgh">More reciters with word highlight</div><div class="note">Word timing by <b>QUD Technologies - Qur'anic Universal Audio</b>. Adding a reciter downloads a small timing file (under 1 MB); then choose 🎧 Surahs for the audio.${quaMan?"":" "}</div>`+
     (rows||`<div class="note">All of them are added ✓</div>`)+`<div class="acts" style="margin:4px 12px 8px"><button class="sb l" id="quaChk">⟳ Check timing updates</button></div>`;
 }
 function aboutSheet(){
-  const qs=Object.values(installed).filter(p=>p.qua);
+  const inst=Object.values(installed);
+  const auth=t=>[...new Set(inst.filter(p=>p.type===t).map(p=>p.author||p.name).filter(Boolean))];
+  const qs=inst.filter(p=>p.qua);
   const srcs=[...new Set(qs.map(p=>p.audioSrc||quaOf(p.quaSlug)?.src).filter(Boolean))];
+  const box=h=>`<div class="note" style="background:var(--card);border:1px solid var(--line)">${h}</div>`;
+  const list=a=>a.length?`<div>${a.map(esc).join(" · ")}</div>`:"";
   openSheet(`<h2>About & credits</h2>
-  <div class="note" style="background:var(--card);border:1px solid var(--line)"><b>Noor Quran</b> · version ${esc(APP_VER)}<br>Free — no ads, no paid features.</div>
-  <div class="lgh">Word-by-word timing</div>
-  <div class="note" style="background:var(--card);border:1px solid var(--line)">Word timing for the reciters under "More reciters with word highlight" is from<br><b>${esc(QUA_CREDIT)}</b><br>used under the QUA Dataset License 1.0:<br><span style="word-break:break-all">${esc(QUA_LIC)}</span><br>QUD Technologies does not endorse this app.</div>
+  ${box(`<b>Noor Quran</b> · ${esc(APP_VER)}<div>Free — no ads, no paid features.</div>`)}
+  <div class="lgh">Quran text & fonts</div>
+  ${box(`<div>Quran text and QPC Hafs font: King Fahd Glorious Quran Printing Complex (qurancomplex.gov.sa)</div><div>Amiri Quran font: Khaled Hosny (SIL Open Font License)</div>`)}
+  <div class="lgh">Translations, word meanings & tafsir</div>
+  ${box(`<div>QuranEnc.com — Encyclopedia of the Translations of the Noble Quran</div><div>Quran.com (api.quran.com)</div>${list(auth("translation").concat(auth("tafsir")))}`)}
   <div class="lgh">Recitation audio</div>
-  <div class="note" style="background:var(--card);border:1px solid var(--line)">Each recitation belongs to its reciter and its publisher.${srcs.length?"<br>Audio from: "+srcs.map(esc).join(", "):""}</div>
+  ${box(`<div>Each recitation belongs to its reciter and its publisher.</div><div>QuranicAudio.com / Quran.com · EveryAyah.com</div>${srcs.length?`<div>${srcs.map(esc).join(" · ")}</div>`:""}`)}
+  <div class="lgh">Word-by-word timing</div>
+  ${box(`<div>Reciters under "More reciters with word highlight":</div><div><b>${esc(QUA_CREDIT)}</b></div><div>QUA Dataset License 1.0</div><div style="word-break:break-all">${esc(QUA_LIC)}</div><div>QUD Technologies does not endorse this app.</div><div>Other reciters: Quran.com word timing.</div>`)}
   <button class="btn" onclick="closeSheet()">✕ Close</button>`);
 }
 Object.assign(TA_MAP,{
+  "Free — no ads, no paid features.":"இலவசம் — விளம்பரம் இல்லை, கட்டண வசதிகள் இல்லை.",
+  "Quran text & fonts":"குர்ஆன் உரை & எழுத்துருக்கள்",
+  "Quran text and QPC Hafs font: King Fahd Glorious Quran Printing Complex (qurancomplex.gov.sa)":"குர்ஆன் உரை, QPC Hafs எழுத்துரு: மன்னர் ஃபஹ்த் குர்ஆன் அச்சக வளாகம் (qurancomplex.gov.sa)",
+  "Amiri Quran font: Khaled Hosny (SIL Open Font License)":"Amiri Quran எழுத்துரு: காலித் ஹுஸ்னி (SIL Open Font License)",
+  "Translations, word meanings & tafsir":"மொழிபெயர்ப்பு, வார்த்தைப் பொருள் & தஃப்ஸீர்",
+  "QuranEnc.com — Encyclopedia of the Translations of the Noble Quran":"QuranEnc.com — திருக்குர்ஆன் மொழிபெயர்ப்புக் களஞ்சியம்",
+  "Each recitation belongs to its reciter and its publisher.":"ஒவ்வொரு ஓதுதலும் அதன் காரிக்கும் வெளியீட்டாளருக்கும் உரியது.",
+  "Reciters under \"More reciters with word highlight\":":"\"வார்த்தை highlight உள்ள மேலும் காரிகள்\" பகுதியில் உள்ளவர்கள்:",
+  "QUA Dataset License 1.0":"QUA Dataset License 1.0 உரிமத்தின் கீழ்",
+  "QUD Technologies does not endorse this app.":"QUD Technologies இந்த ஆப்பை அங்கீகரிக்கவில்லை.",
+  "Other reciters: Quran.com word timing.":"மற்ற காரிகள்: Quran.com வார்த்தை timing.",
+  "Word timing by":"வார்த்தை timing:",
+  "QUD Technologies - Qur'anic Universal Audio":"QUD Technologies - Qur'anic Universal Audio",
+  ". Adding a reciter downloads a small timing file (under 1 MB); then choose 🎧 Surahs for the audio.":". காரியைச் சேர்த்தால் சிறிய timing கோப்பு (1 MB-க்குள்) இறங்கும்; பிறகு audio-க்கு 🎧 Surahs தேர்வு செய்யுங்கள்.",
+  "Word highlight":"வார்த்தை highlight",
+  "⬇ Downloading…":"⬇ இறங்குகிறது…",
+  "Murattal":"முரத்தல்","Mujawwad":"முஜவ்வத்",
+  "This reciter's timing can't be shared":"இந்த காரியின் timing-ஐ பகிர முடியாது",
+
   "About & credits":"பற்றி & நன்றி",
   "More reciters with word highlight":"வார்த்தை highlight உள்ள மேலும் காரிகள்",
   "⬇ Add":"⬇ சேர்",
@@ -3484,7 +3526,7 @@ Object.assign(TA_MAP,{
   "Recitation audio":"ஓதுதல் audio",
   "Reciter timing is up to date":"Timing புதியதாக உள்ளது",
   "Could not reach QUA":"QUA-ஐ அணுக முடியவில்லை",
-  "This reciter's timing can't be shared":"இந்த காரியின் timing-ஐ பகிர முடியாது"
+  "timing still being checked":"timing இன்னும் சரிபார்க்கப்படுகிறது"
 });
 
 function trNode(n){
