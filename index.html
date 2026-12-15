@@ -1129,7 +1129,7 @@ async function getPack(id){
   }
   packCache.set(id,p);return p;
 }
-async function exportText(id){const inf=installed[id];if(inf.type==="timing"){const p=await getPack(id);return JSON.stringify({manifest:p.manifest,data:p.data})}return rawPackText(id)}
+async function exportText(id){const inf=installed[id];if(inf&&inf.qua)throw new Error("This reciter's timing can't be shared");if(inf.type==="timing"){const p=await getPack(id);return JSON.stringify({manifest:p.manifest,data:p.data})}return rawPackText(id)}
 function regInstalled(man,extra){installed[man.id]=Object.assign({},man,extra||{});save("nq2_inst",installed)}
 function validPack(o){return o&&o.manifest&&o.manifest.id&&TYPES.includes(o.manifest.type)&&o.data&&typeof o.data==="object"}
 
@@ -1711,7 +1711,7 @@ function statusBtns(p){
 function packActs(p){
   const inst=installed[p.id];if(!inst)return"";
   const upd=!inst.bundled&&!inst.imported&&p.version&&inst.version&&p.version>inst.version;
-  return `<div class="acts">${upd?`<button class="sb" data-dl="${p.id}">⟳ Update</button>`:""}<button class="sb l" data-share="${p.id}">↗ Share / Save file</button>${inst.bundled?"":`<button class="sb r" data-del="${p.id}">Delete</button>`}</div>`;
+  return `<div class="acts">${upd?`<button class="sb" data-dl="${p.id}">⟳ Update</button>`:""}${inst.qua?"":`<button class="sb l" data-share="${p.id}">↗ Share / Save file</button>`}${inst.bundled?"":`<button class="sb r" data-del="${p.id}">Delete</button>`}</div>`;
 }
 // v20.1: every reciter carries a clear mark — words light up one by one, or only the whole ayah
 function recWords(p){if(!p)return false;if(p.words!=null)return !!p.words;const c=(catalog&&catalog.packs||[]).find(x=>x.id===p.id);return !!(c&&c.words)}
@@ -1754,15 +1754,17 @@ function renderLib(){
     <div class="acts" style="margin:4px 12px 8px"><button class="sb" id="newRec">➕ New reciter (my audio)</button><button class="sb l" id="openTed">⏱ Timing Editor</button></div>`+
     items.map(p=>{const inst=installed[p.id];const n=Object.keys(audioIdx[p.id]||{}).length;const g="au-"+p.id;
       const busy=Q.items.some(t=>t.group===g)||Q.running?.group===g;const per=(p.audioBytes||0)/114;
-      return `<div class="pk"><div class="row"><div class="inf" data-open-surahs="${p.id}" style="cursor:pointer"><b>${esc(p.name)}</b><span>${hlTag(p)}${esc(p.style||"")}${p.audioBytes?" · 114 surahs ≈ "+mb(p.audioBytes)+" in total":""}</span></div>${inst?statusBtns(p):`<button class="sb" data-surahs="${p.id}">🎧 Surahs</button>`}</div>
+      return `<div class="pk"><div class="row"><div class="inf" data-open-surahs="${p.id}" style="cursor:pointer"><b>${esc(p.name)}</b><span>${hlTag(p)}${esc(p.style||"")}${p.qua?" · audio: "+esc(p.audioSrc||""):""}${p.audioBytes?" · 114 surahs ≈ "+mb(p.audioBytes)+" in total":""}</span></div>${inst?statusBtns(p):`<button class="sb" data-surahs="${p.id}">🎧 Surahs</button>`}</div>
       ${inst?`<div style="font-size:12.5px;margin-top:8px">Offline audio: <b>${n}/114</b> surahs${n&&per?" · ≈ "+mb(per*n):""}${S.reciter===p.id?' · <span class="tag ok">In use</span>':""}</div>
       <div class="bar"><i style="width:${Math.round(n/114*100)}%"></i></div>
       <div class="acts">${S.reciter!==p.id?`<button class="sb" data-use="${p.id}">Use this reciter</button>`:""}
       ${inst.custom?"":`<button class="sb" data-surahs="${p.id}">🎧 Surahs (${n}/114)</button>`+(busy?`<button class="sb r" data-stop="${g}">■ Stop downloads</button>`:"")}
       ${n?`<button class="sb r" data-dela="${p.id}">Delete audio</button>`:""}
       <button class="sb l" data-ted="${p.id}">⏱ Edit timing</button>
-      <button class="sb l" data-share="${p.id}">↗ Share timing</button>${inst.bundled?"":`<button class="sb r" data-del="${p.id}">Delete</button>`}</div>`:""}</div>`}).join("");
+      ${inst.qua?(quaUpd(p.id)?`<button class="sb" data-quaupd="${esc(inst.quaSlug)}">⟳ Update timing</button>`:""):`<button class="sb l" data-share="${p.id}">↗ Share timing</button>`}${inst.bundled?"":`<button class="sb r" data-del="${p.id}">Delete</button>`}</div>`:""}</div>`}).join("")+quaRows();
     $("#newRec").onclick=newReciter;$("#openTed").onclick=()=>openTed();
+    {const qc=$("#quaChk");if(qc)qc.onclick=()=>{if(!navigator.onLine)return toast("No internet connection");quaRefresh(false)};
+     if(navigator.onLine&&!window.__quaTried&&(!quaMan||Date.now()-(quaMan.at||0)>864e5)){window.__quaTried=1;quaRefresh(true)}}
   }
   else if(libTab==="imp"){
     const tps=Object.values(installed).filter(p=>p.type==="timing");
@@ -1813,6 +1815,7 @@ $("#libBody").addEventListener("click",async e=>{
   if(d.dl){if(!navigator.onLine)return toast("No internet connection");dlPack(d.dl);renderLib()}
   else if(d.del){if(!confirm("Delete this pack?"))return;await Store.remove("packs/"+d.del+".json");await Store.remove("edits/"+d.del+".json");delete installed[d.del];packCache.delete(d.del);save("nq2_inst",installed);
     S.tr=S.tr.filter(x=>x!==d.del);if(S.wbw===d.del)S.wbw=null;if(S.reciter===d.del)S.reciter=null;if(S.tafsir===d.del)S.tafsir=null;if("script-"+S.script===d.del)S.script="uthmani";saveSet();applyLook();renderLib()}
+  else if(d.qua||d.quaupd){if(!navigator.onLine)return toast("No internet connection");quaInstall(d.qua||d.quaupd);renderLib()}
   else if(d.share){try{await Store.share(d.share+".json",await exportText(d.share))}catch(x){toast("Share failed")}}
   else if(d.use){S.reciter=d.use;saveSet();toast("Reciter changed");renderLib()}
   else if(d.all){if(!navigator.onLine)return toast("No internet connection");await dlAllAudio(d.all);renderLib()}
@@ -3069,7 +3072,7 @@ async function recordReel(ch,a,b,theme,trId){
 }
 
 /* ================= V8: VERSION, DIAGNOSTICS ================= */
-const APP_VER="15.1.1".startsWith("__")?"dev":"15.1.1";
+const APP_VER="16.0.0".startsWith("__")?"dev":"16.0.0";
 function logErr(msg){try{const L=load("nq8_err")||[];L.push({t:new Date().toISOString(),m:String(msg).slice(0,400),v:APP_VER});while(L.length>30)L.shift();save("nq8_err",L)}catch(e){}}
 window.addEventListener("error",e=>logErr((e.message||"error")+" @"+(e.filename||"").split("/").pop()+":"+(e.lineno||"")));
 window.addEventListener("unhandledrejection",e=>logErr("promise: "+(e.reason&&(e.reason.message||e.reason))));
@@ -3346,6 +3349,144 @@ const TA_RULES=[
  [/^Question (\d+)\/10$/,"கேள்வி $1/10"],[/^Page (\d+)$/,"பக்கம் $1"],[/^(\d+) min$/,"$1 நிமி"],[/^in (\d+)h (\d+)m$/,"இன்னும் $1 ம $2 நிமி"],
  [/^It is time for (\w+) prayer — (.+)$/,"$1 தொழுகை நேரம் — $2"],[/^After (\w+): the adhkar after every prayer\.?(.*)$/,"$1-க்குப் பின்: ஒவ்வொரு தொழுகைக்குப் பின் ஓதும் அத்கார்.$2"],
  [/^(\d+)\/(\d+) done today\.?$/,"இன்று $1/$2 முடிந்தது."],[/^Surah (.+)$/,"சூரா $1"]];
+/* ================= v16: QUA RECITERS — word timing from Qur'anic Universal Audio (QUD Technologies) =================
+   Licence (QUA Dataset License 1.0): the timing is fetched on the phone straight from QUA's GitHub releases (their official channel),
+   used only inside the app, never shared/exported, the app stays free with no ads over recitation, and the credit is shown in About.
+   The recitation AUDIO is not covered by that licence — keep in QUA_ALLOW only reciters whose audio website has given permission. */
+const QUA_REL="https://github.com/QUD-Technologies/quranic-universal-audio/releases/latest/download/";
+const QUA_CREDIT="QUD Technologies - Qur'anic Universal Audio (https://qud.dev)";
+const QUA_LIC="https://github.com/QUD-Technologies/quranic-universal-audio/blob/main/LICENSE";
+const QUA_ALLOW=[ // reciters NOT already in the app's own catalog (Alafasy, Minshawi, Sudais, Abdulbasit… are there already)
+  {slug:"islam_sobhi_way2quran",name:"Islam Sobhi",style:"Murattal",src:"Way2Quran (way2quran.com)"},
+  {slug:"mahmoud_khalil_al_husary_mujawwad_tarteel",name:"Mahmoud Khalil Al-Husary",style:"Mujawwad",src:"Tarteel (tarteel.ai)"},
+  {slug:"maher_al_muaiqly_qdc",name:"Maher Al-Muaiqly",style:"Mujawwad",src:"QuranicAudio (quranicaudio.com)"},
+  {slug:"abdullah_basfar_qdc",name:"Abdullah Basfar",style:"Murattal",src:"QuranicAudio (quranicaudio.com)"},
+  {slug:"saad_al_ghamdi_mp3quran",name:"Saad Al-Ghamdi",style:"Murattal",src:"MP3Quran (mp3quran.net)"},
+  {slug:"nasser_al_qatami_mp3quran",name:"Nasser Al-Qatami",style:"Murattal",src:"MP3Quran (mp3quran.net)"},
+  {slug:"salah_bukhatir_mp3quran",name:"Salah Bukhatir",style:"Murattal",src:"MP3Quran (mp3quran.net)"}
+];
+let quaMan=load("nq16_quaman")||null; // {ver, rec:{slug:{h,q,c}}, at}
+const quaId=slug=>"tm-qua-"+slug.replace(/_/g,"-");
+const quaOf=slug=>QUA_ALLOW.find(a=>a.slug===slug);
+function isQua(id){return !!(installed[id]&&installed[id].qua)}
+function quaUpd(id){const i=installed[id];if(!i||!i.qua||!quaMan)return false;const r=quaMan.rec[i.quaSlug];return !!(r&&r.h&&i.quaHash&&r.h!==i.quaHash)}
+async function quaRefresh(silent){
+  try{
+    let m;
+    if(NATIVE){await Store.download(QUA_REL+"manifest.json","qua/manifest.json");m=JSON.parse(await Store.readText("qua/manifest.json"))}
+    else{const r=await fetch(QUA_REL+"manifest.json");if(!r.ok)throw new Error("HTTP "+r.status);m=await r.json()}
+    const rec={};for(const a of QUA_ALLOW){const x=m.recitations&&m.recitations[a.slug];if(x)rec[a.slug]={h:x.content_hash,q:x.quality,c:x.coverage_ayahs}}
+    quaMan={ver:m.release_version,rec,at:Date.now()};save("nq16_quaman",quaMan);
+    if(!silent){const n=Object.keys(installed).filter(quaUpd).length;toast(n?n+" reciter timing update(s)":"Reciter timing is up to date")}
+  }catch(e){logErr("qua manifest: "+(e&&(e.message||e)));if(!silent)toast("Could not reach QUA")}
+  if(isShown("lib"))renderLib();
+}
+/* --- tiny zip + gzip reader (built into the WebView, no library) --- */
+async function quaInflate(u8,fmt){if(typeof DecompressionStream==="undefined")throw new Error("This phone's WebView is too old to unpack the timing file");
+  const s=new Blob([u8]).stream().pipeThrough(new DecompressionStream(fmt));return new Uint8Array(await new Response(s).arrayBuffer())}
+async function quaUnzip(buf){
+  const u=new Uint8Array(buf),dv=new DataView(u.buffer,u.byteOffset,u.byteLength),out={};
+  let e=u.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error("not a zip");
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);
+  for(let i=0;i<n;i++){
+    const meth=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    const name=new TextDecoder().decode(u.subarray(p+46,p+46+nl)).split("/").pop();p+=46+nl+xl+cl;
+    const ds=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true);const raw=u.subarray(ds,ds+csz);
+    out[name]=meth===0?raw:await quaInflate(raw,"deflate-raw");
+  }
+  return out;
+}
+async function quaReadBin(p){
+  if(NATIVE){const r=await FSP.readFile({path:p,directory:"DATA"});const b=atob(r.data);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+  const bl=await idbDo("readonly",s=>s.get(p));if(!bl)throw new Error("missing "+p);return new Uint8Array(await bl.arrayBuffer());
+}
+/* QUA word no. → app word no. Usually the same; where the app keeps two words together (e.g. "بَعْدَ مَا", "إِلْ يَاسِينَ") both QUA words light up that one app word. */
+function quaWordMap(aw,nQ){
+  if(aw.length===nQ)return aw.map((_,i)=>i+1);
+  const L=/[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FF]/,m=[];
+  aw.forEach((w,i)=>{const n=String(w).trim().split(/\s+/).filter(t=>L.test(t)).length||1;for(let k=0;k<n;k++)m.push(i+1)});
+  return m.length===nQ?m:null;
+}
+/* QUA rows → Noor timing pack. Keeps every word in time order, so when the reciter goes back and re-reads,
+   the highlight goes back too (tick() always shows the last word that has started). */
+function quaToPack(a,W,cat,hash,ver){
+  const meta=W._meta||{};
+  if(meta.units&&meta.units!=="ms")throw new Error("unexpected units");
+  if(meta.riwayah&&meta.riwayah!=="hafs")throw new Error("not Hafs");
+  if(meta.audio_category&&meta.audio_category!=="by_surah")throw new Error("not surah-by-surah audio");
+  const urls=(cat&&cat.audio&&cat.audio.chapter_urls)||{};const by={};
+  for(const r of W.rows||[]){const [c,v]=String(r[0]).split(":").map(Number);(by[c]=by[c]||[]).push({c,v,s:r[1],e:r[2],k:!!r[3],w:r[5]||[]})}
+  const surahs={};let ayahs=0,miss=0;
+  for(let ch=1;ch<=114;ch++){
+    const rows=by[ch];if(!rows||!core.verses[ch])continue;
+    const nA=core.verses[ch].length;const v=new Array(nA).fill(null);
+    for(let i=0;i<rows.length;){
+      let j=i;while(j+1<rows.length&&rows[j+1].v===rows[i].v)j++;
+      const run=rows.slice(i,j+1);i=j+1;
+      const a1=run[0].v;if(a1<1||a1>nA||v[a1-1]||!run.some(r=>r.k))continue;
+      let segs=[].concat(...run.map(r=>r.w)).filter(g=>g&&g[0]>=1).sort((x,y)=>x[1]-y[1]);
+      const nQ=new Set(segs.map(g=>g[0])).size,mp=quaWordMap(core.verses[ch][a1-1].w||[],nQ);
+      if(!mp||segs.some(g=>g[0]>nQ)){segs=[];miss++} // word count differs from the app's text → ayah highlight only
+      else segs=segs.map(g=>[mp[g[0]-1],g[1],g[2]]);
+      segs=segs.map((g,k)=>[g[0],Math.round(g[1]),Math.round(Math.max(g[1]+1,k<segs.length-1?Math.min(g[2],segs[k+1][1]):g[2]))]);
+      v[a1-1]=[Math.round(Math.min(...run.map(r=>r.s))),Math.round(Math.max(...run.map(r=>r.e))),segs];ayahs++;
+    }
+    for(let k=0;k<nA-1;k++)if(v[k]&&v[k+1]&&v[k+1][0]>v[k][1]&&v[k+1][0]-v[k][1]<1500)v[k][1]=v[k+1][0];
+    if(v.some(Boolean))surahs[ch]={u:urls[ch]||"",b:0,v};
+  }
+  const man={id:quaId(a.slug),type:"timing",reciter:null,name:a.name,style:a.style,words:true,qua:true,quaSlug:a.slug,quaHash:hash||"",quaRel:ver||"",
+    audioSrc:a.src,quality:(cat&&cat.quality)||"",source:QUA_CREDIT,version:new Date().toISOString().slice(0,10)};
+  return{pack:{manifest:man,data:{surahs}},ayahs,miss};
+}
+function quaInstall(slug){
+  const a=quaOf(slug);if(!a)return;const id=quaId(slug);
+  enqueue({key:"pk-"+id,label:a.name+" · timing",group:"pk",run:async prog=>{
+    const zp="qua/"+slug+".zip";
+    await dlRetry(QUA_REL+slug+".zip",zp,prog);
+    let f;try{f=await quaUnzip(await quaReadBin(zp))}finally{await Store.remove(zp)}
+    if(!f["word_timestamps.json.gz"])throw new Error("timing file missing in the download");
+    const W=JSON.parse(new TextDecoder().decode(await quaInflate(f["word_timestamps.json.gz"],"gzip")));
+    const cat=f["catalog.json"]?JSON.parse(new TextDecoder().decode(f["catalog.json"])):null;
+    const r=quaToPack(a,W,cat,quaMan?.rec?.[slug]?.h,quaMan?.ver);
+    if(!Object.keys(r.pack.data.surahs).length)throw new Error("no usable timing");
+    if(r.miss)logErr(`qua ${slug}: ${r.miss} ayahs with a different word count — ayah highlight only there`);
+    await Store.writeText("packs/"+id+".json",JSON.stringify(r.pack));
+    packCache.delete(id);regInstalled(r.pack.manifest,{qua:true});bismDurSet(id,r.pack);
+    if(!S.reciter||!installed[S.reciter]){S.reciter=id;saveSet()}
+  },done:()=>{toast("✓ "+a.name);if(isShown("lib"))renderLib()}});
+}
+function quaRows(){
+  const rows=QUA_ALLOW.filter(a=>!installed[quaId(a.slug)]).map(a=>{const id=quaId(a.slug);const m=quaMan?.rec?.[a.slug];
+    const q=Q.running?.key==="pk-"+id||Q.items.some(t=>t.key==="pk-"+id);
+    return `<div class="pk"><div class="row"><div class="inf"><b>${esc(a.name)}</b><span><span class="hltag w">Word highlight</span>${esc(a.style)} · audio: ${esc(a.src)}${m&&m.q&&m.q!=="verified"?" · timing still being checked":""}</span></div>${q?`<span class="tag">⬇ Downloading…</span>`:`<button class="sb" data-qua="${a.slug}">⬇ Add</button>`}</div></div>`}).join("");
+  return `<div class="lgh">More reciters with word highlight</div><div class="note">Word timing by <b>QUD Technologies - Qur'anic Universal Audio</b>. Adding a reciter downloads a small timing file (under 1 MB); then choose 🎧 Surahs for the audio.${quaMan?"":" "}</div>`+
+    (rows||`<div class="note">All of them are added ✓</div>`)+`<div class="acts" style="margin:4px 12px 8px"><button class="sb l" id="quaChk">⟳ Check timing updates</button></div>`;
+}
+function aboutSheet(){
+  const qs=Object.values(installed).filter(p=>p.qua);
+  const srcs=[...new Set(qs.map(p=>p.audioSrc||quaOf(p.quaSlug)?.src).filter(Boolean))];
+  openSheet(`<h2>About & credits</h2>
+  <div class="note" style="background:var(--card);border:1px solid var(--line)"><b>Noor Quran</b> · version ${esc(APP_VER)}<br>Free — no ads, no paid features.</div>
+  <div class="lgh">Word-by-word timing</div>
+  <div class="note" style="background:var(--card);border:1px solid var(--line)">Word timing for the reciters under "More reciters with word highlight" is from<br><b>${esc(QUA_CREDIT)}</b><br>used under the QUA Dataset License 1.0:<br><span style="word-break:break-all">${esc(QUA_LIC)}</span><br>QUD Technologies does not endorse this app.</div>
+  <div class="lgh">Recitation audio</div>
+  <div class="note" style="background:var(--card);border:1px solid var(--line)">Each recitation belongs to its reciter and its publisher.${srcs.length?"<br>Audio from: "+srcs.map(esc).join(", "):""}</div>
+  <button class="btn" onclick="closeSheet()">✕ Close</button>`);
+}
+Object.assign(TA_MAP,{
+  "About & credits":"பற்றி & நன்றி",
+  "More reciters with word highlight":"வார்த்தை highlight உள்ள மேலும் காரிகள்",
+  "⬇ Add":"⬇ சேர்",
+  "⟳ Check timing updates":"⟳ Timing update பார்",
+  "⟳ Update timing":"⟳ Timing update",
+  "All of them are added ✓":"எல்லாம் சேர்க்கப்பட்டது ✓",
+  "Word-by-word timing":"வார்த்தைக்கு வார்த்தை timing",
+  "Recitation audio":"ஓதுதல் audio",
+  "Reciter timing is up to date":"Timing புதியதாக உள்ளது",
+  "Could not reach QUA":"QUA-ஐ அணுக முடியவில்லை",
+  "This reciter's timing can't be shared":"இந்த காரியின் timing-ஐ பகிர முடியாது"
+});
+
 function trNode(n){
   if(n.nodeType===3){const t=n.nodeValue;const k=t.trim();if(!k||k.length>200)return;if(n.parentElement&&n.parentElement.closest(SKIP_TR))return;
     const v=TA_MAP[k];if(v){if(v!==k)n.nodeValue=t.replace(k,v);return}
@@ -4064,11 +4205,12 @@ function renderMoreTab(){
     ${row("bak","💾","Backup & restore","")}
     ${row("set","⚙️","Settings","Reading, audio, language, data")}
     ${row("diag","🐞","Diagnostics","")}
+    ${row("about","ℹ️","About & credits","")}
   </div>
   <div style="text-align:center;color:var(--muted);font-size:12px;margin:14px 0">Noor Quran · version ${APP_VER}</div>`;
   bindPanel(E,e=>{const b=e.target.closest("[data-mo]");if(!b)return;const a=b.dataset.mo;
     if(a==="pray")openPrayer();if(a==="dua"){hTab="dua";renderHome();$("#homeScroll").scrollTop=0}if(a==="hijri")islamicSheet();if(a==="ram")openRamadan();if(a==="fam")familyReport();if(a==="map"){mapTab="surah";khatmMap()}
-    if(a==="rem")editRem(null);if(a==="lib")openLib("mean");if(a==="prof")openProfileSheet();if(a==="bak")openLib("bak");if(a==="set")openSettings();if(a==="diag")diagSheet()});
+    if(a==="rem")editRem(null);if(a==="lib")openLib("mean");if(a==="prof")openProfileSheet();if(a==="bak")openLib("bak");if(a==="set")openSettings();if(a==="diag")diagSheet();if(a==="about")aboutSheet()});
 }
 
 /* ================= V13: LETTER PAGE + MAKHRAJ (articulation point) ================= */
