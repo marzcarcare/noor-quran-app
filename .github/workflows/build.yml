@@ -8,6 +8,12 @@ on:
 permissions:
   contents: write
 
+# v16.1: if index.html is uploaded again while a build is running, stop the old build (two builds at once upload the
+# same ~100 pack files twice and GitHub answers "secondary rate limit")
+concurrency:
+  group: noor-build
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -30,6 +36,8 @@ jobs:
 
       # 2) Publish packs to the "packs" release (the app downloads from here)
       - name: Publish packs
+        # the packs are already on the release from earlier builds — if GitHub limits the upload, still build the APK
+        continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
           tag_name: packs
