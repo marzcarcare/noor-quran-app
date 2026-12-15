@@ -3072,7 +3072,7 @@ async function recordReel(ch,a,b,theme,trId){
 }
 
 /* ================= V8: VERSION, DIAGNOSTICS ================= */
-const APP_VER="16.0.0".startsWith("__")?"dev":"16.0.0";
+const APP_VER="16.1.0".startsWith("__")?"dev":"16.1.0";
 function logErr(msg){try{const L=load("nq8_err")||[];L.push({t:new Date().toISOString(),m:String(msg).slice(0,400),v:APP_VER});while(L.length>30)L.shift();save("nq8_err",L)}catch(e){}}
 window.addEventListener("error",e=>logErr((e.message||"error")+" @"+(e.filename||"").split("/").pop()+":"+(e.lineno||"")));
 window.addEventListener("unhandledrejection",e=>logErr("promise: "+(e.reason&&(e.reason.message||e.reason))));
@@ -5259,6 +5259,86 @@ Object.assign(TA_MAP,{"Arabic only":"அரபி மட்டும்","Meanin
 Object.assign(TA_MAP,{"▶ Listen":"▶ கேள்","⏸ Listen":"⏸ நிறுத்து"});
 Object.assign(TA_MAP,{"⟲ Repeat":"⟲ மீண்டும்","How many times to play each dua / ayah.":"ஒவ்வொரு துஆ / ஆயத்தையும் எத்தனை முறை ஓத வேண்டும்.","🎙 Reciter":"🎙 ஓதுபவர்","Streams online":"இணையத்தில் ஓடும்","End of this dua / passage":"இந்த துஆ / பகுதி முடிந்ததும்","⏾ Stops after this dua / passage":"⏾ இந்த துஆ முடிந்ததும் நிற்கும்","New reciter starts when you open the reader again":"Reader-ஐ மீண்டும் திறக்கும்போது புதிய ஓதுபவர்"});
 Object.assign(TA_MAP,{"Reel video":"Reel வீடியோ","Image":"படம்","Text":"உரை","Copy":"நகலெடு","Arabic + meaning, for WhatsApp":"அரபி + பொருள், WhatsApp-க்கு","▶ on an ayah plays":"ஆயத்தின் ▶ அழுத்தினால்","From this ayah onwards":"இந்த ஆயத்திலிருந்து தொடர்ந்து","Only this ayah":"இந்த ஆயத் மட்டும்","Tip: long-press ▶ on any ayah to play just that ayah.":"குறிப்பு: எந்த ஆயத்தின் ▶-ஐ நீண்ட நேரம் அழுத்தினாலும் அந்த ஆயத் மட்டும் play ஆகும்.","🔊 Hear this word":"🔊 இந்த வார்த்தையைக் கேள்","▶ Play":"▶ கேள்","📖 Open":"📖 திற","▶ This ayah only":"▶ இந்த ஆயத் மட்டும்","▶ Play = this ayah only":"▶ = இந்த ஆயத் மட்டும்","✍️ Write this letter":"✍️ இந்த எழுத்தை எழுது","Write the letters":"எழுத்துகளை எழுது","↺ Clear":"↺ அழி","✓ Check":"✓ சரிபார்","🔊 Hear":"🔊 கேள்","Family report":"குடும்ப அறிக்கை","Everyone's week as a picture to share":"அனைவரின் வாரமும் பகிர ஒரு படமாக","↗ Share report":"↗ அறிக்கையைப் பகிர்","👨‍👩‍👧 Family report":"👨‍👩‍👧 குடும்ப அறிக்கை","👴 Simple mode":"👴 எளிய mode","Bigger text and buttons, fewer sections — easier for elders (this profile only)":"பெரிய எழுத்து, பெரிய பொத்தான்கள், குறைவான பகுதிகள் — பெரியவர்களுக்கு எளிது (இந்த profile-க்கு மட்டும்)","Topics":"தலைப்புகள்","Search all downloaded translations":"பதிவிறக்கிய எல்லா மொழிபெயர்ப்புகளிலும் தேடு","Off = only the ones shown in the reader":"அணைத்தால் = reader-ல் காட்டுபவற்றில் மட்டும்","None":"இல்லை","✎ Rename colours":"✎ நிறப் பெயர்கள்","✎ Colour names":"✎ நிறப் பெயர்கள்","↗ Share this list":"↗ இந்தப் பட்டியலைப் பகிர்","All":"அனைத்தும்","★ Bookmarks":"★ Bookmarks","✎ Notes":"✎ குறிப்புகள்","✎ Add a note":"✎ குறிப்பு சேர்","✎ Edit note":"✎ குறிப்பைத் திருத்து","⏾ Sleep timer":"⏾ தூக்க நேரம்","5 minutes":"5 நிமிடம்","10 minutes":"10 நிமிடம்","15 minutes":"15 நிமிடம்","30 minutes":"30 நிமிடம்","45 minutes":"45 நிமிடம்","1 hour":"1 மணி நேரம்","End of this surah / part":"இந்த சூரா / பகுதி முடிவில்","End of this ayah":"இந்த ஆயத் முடிவில்","Sleep timer off":"தூக்க நேரம் அணைக்கப்பட்டது","⏾ Sleep timer — stopped":"⏾ தூக்க நேரம் — நிறுத்தப்பட்டது","Ramadan":"ரமழான்","Dua at Iftar":"இஃப்தார் துஆ","Laylat al-Qadr (last ten nights)":"லைலதுல் கத்ர் (கடைசி பத்து இரவுகள்)","Dua from the Quran — today":"இன்றைய குர்ஆன் துஆ","Quran Khatm":"குர்ஆன் கத்தம்","Taraweeh — one Juz a night":"தராவீஹ் — ஒரு இரவுக்கு ஒரு ஜுஸ்","Reminders":"நினைவூட்டல்கள்","Suhoor reminder":"ஸஹர் நினைவூட்டல்","Iftar notification at Maghrib":"மஃக்ரிபில் இஃப்தார் அறிவிப்பு","With the Iftar dua":"இஃப்தார் துஆவுடன்","Odd-night reminders (21, 23, 25, 27, 29)":"ஒற்றை இரவு நினைவூட்டல் (21, 23, 25, 27, 29)","After Isha — seek Laylat al-Qadr":"இஷாவுக்குப் பின் — லைலதுல் கத்ரைத் தேடுங்கள்","Khatm ×2 (twice)":"இரண்டு கத்தம்","Off":"இல்லை","Suhoor ends (Fajr)":"ஸஹர் முடிவு (ஃபஜ்ர்)","Iftar (Maghrib)":"இஃப்தார் (மஃக்ரிப்)","Tap a day to mark the fast. Gold = odd nights of the last ten.":"நோன்பைக் குறிக்க நாளைத் தொடுங்கள். தங்கம் = கடைசி பத்தின் ஒற்றை இரவுகள்.","Background":"பின்னணி","⤓ Restore from a backup file":"⤓ Backup file-லிருந்து மீட்டெடு","Used Noor Quran before?":"முன்பு Noor Quran பயன்படுத்தினீர்களா?","Pick the file from Documents/NoorQuran, Drive or WhatsApp.":"Documents/NoorQuran, Drive அல்லது WhatsApp-லிருந்து file-ஐ தேர்ந்தெடுங்கள்.","⭐ My styles":"⭐ என் styles","＋ Save this style":"＋ இந்த style-ஐ சேமி","Surah name":"சூரா பெயர்","Ayah number":"ஆயத் எண்","Reciter name":"காரி பெயர்","Noor Quran mark":"Noor Quran குறி","Show on the video":"Video-வில் காட்டு","Show on the image":"படத்தில் காட்டு","✨ Animated background":"✨ அசையும் பின்னணி","Slow movement: drifting light, twinkling stars, gentle zoom on your photo":"மெதுவான அசைவு: நகரும் ஒளி, மின்னும் நட்சத்திரம், photo-வில் மெதுவான zoom","🎞 Fade-in & end card":"🎞 மெல்லிய தொடக்கம் & முடிவு அட்டை","Soft start, and a closing card with surah, ayahs and reciter":"மெல்லிய தொடக்கம், சூரா, ஆயத், காரியுடன் முடிவு அட்டை","Size":"அளவு","Text colour":"எழுத்து நிறம்","Frame":"சட்டம்","Arabic":"அரபி","Glass panel behind the text":"எழுத்துக்குப் பின் கண்ணாடி panel","Keeps text clear on busy backgrounds":"பிஸியான பின்னணியிலும் எழுத்து தெளிவாக","Blur":"மங்கல்","Darken":"இருட்டாக்கு","Auto":"தானாக","Light":"வெளிர்","Dark":"அடர்","None":"இல்லை","Thin gold":"மெல்லிய தங்கம்","Ornate corners":"அலங்கார மூலைகள்","📷 Choose photo":"📷 Photo தேர்ந்தெடு","📷 Change photo":"📷 Photo மாற்று","🎙 My audio (own MP3)":"🎙 என் audio (சொந்த MP3)","🎙 Add my own audio":"🎙 என் சொந்த audio சேர்","🎵 Choose MP3":"🎵 MP3 தேர்ந்தெடு","🎵 Add MP3":"🎵 MP3 சேர்","⏱ Upload timing":"⏱ Timing upload","👆 Tap timing":"👆 Tap timing","✎ Rename":"✎ பெயர் மாற்று","Create":"உருவாக்கு","Name":"பெயர்","No surahs yet.":"இன்னும் சூரா இல்லை.","Where the sound comes from":"ஓசை எங்கிருந்து வருகிறது","In the Quran":"குர்ஆனில்","Alone":"தனி","Start":"ஆரம்பம்","Middle":"நடு","End":"கடைசி","🎙 Parents: record your own voice":"🎙 பெற்றோர்: உங்கள் குரலைப் பதிவு செய்யுங்கள்","🎙 Record this whole lesson, one by one":"🎙 இந்தப் பாடம் முழுவதையும் ஒவ்வொன்றாகப் பதிவு செய்","✓ Save & next":"✓ சேமி & அடுத்து","Skip ›":"தவிர் ›","‹ Back":"‹ பின்","Finish":"முடி","nose":"மூக்கு","throat":"தொண்டை","tongue":"நாக்கு","Press ● Record, say it clearly, then ■ Stop.":"● அழுத்தி, தெளிவாகச் சொல்லி, ■ அழுத்துங்கள்."});
+/* ================= v16.1: EXACT JUMPS IN VBR MP3 =================
+   Many reciters' mp3s are VBR (bitrate changes all the time). When the player jumps inside such a file it guesses the
+   place from a 100-point table in the file, so in a 2-hour surah it can land 15 s away — the wrong ayah plays and the
+   highlight runs ahead/behind. Fix (for audio saved on the phone): read the file once, note where every mp3 frame
+   starts, and for a jump play the file from the exact frame instead of letting the player guess. All other code keeps
+   using currentTime/duration as before — this layer adds the start time of the piece being played. */
+const VBR_D={ct:Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,"currentTime"),
+  du:Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,"duration"),
+  src:Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,"src")};
+async function vbrIndex(blob){
+  // → {sr, spf, off:Uint32Array (byte where each audio frame starts)} or null when the file is not VBR mp3
+  const head=new Uint8Array(await blob.slice(0,Math.min(blob.size,262144)).arrayBuffer());
+  let p=0;if(head[0]===0x49&&head[1]===0x44&&head[2]===0x33)p=10+((head[6]&127)<<21|(head[7]&127)<<14|(head[8]&127)<<7|(head[9]&127));
+  const BR1=[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320],BR2=[0,8,16,24,32,40,48,56,64,80,96,112,128,144,160],SRS=[[11025,12000,8000],null,[22050,24000,16000],[44100,48000,32000]];
+  const hdr=(b,i)=>{if(b[i]!==0xFF||(b[i+1]&0xE0)!==0xE0)return null;const ver=(b[i+1]>>3)&3,lay=(b[i+1]>>1)&3,bri=b[i+2]>>4,sri=(b[i+2]>>2)&3,pad=(b[i+2]>>1)&1;
+    if(ver===1||lay!==1||bri===0||bri===15||sri===3)return null;const sr=SRS[ver][sri],v1=ver===3,br=(v1?BR1:BR2)[bri]*1000,spf=v1?1152:576;
+    return{sr,spf,len:Math.floor((v1?144:72)*br/sr)+pad,ver,sri}};
+  let first=null;
+  for(let i=p;i<head.length-4;i++){const h=hdr(head,i);if(h&&i+h.len+4<=head.length&&hdr(head,i+h.len)){first={i,h};break}}
+  if(!first)return null;
+  const tagAt=first.i+4+(first.h.ver===3?(((head[first.i+3]>>6)===3)?17:32):(((head[first.i+3]>>6)===3)?9:17));
+  const tag=String.fromCharCode(...head.subarray(tagAt,tagAt+4));
+  if(tag!=="Xing")return null; // "Info" = constant bitrate → the player's own jumps are exact
+  let off=new Uint32Array(1<<16),n=0;const CH=4<<20;let pos=first.i+first.h.len,buf=null,bs=-1;
+  while(pos+4<=blob.size){
+    if(!buf||pos+4>bs+buf.length){bs=pos;buf=new Uint8Array(await blob.slice(bs,Math.min(blob.size,bs+CH)).arrayBuffer());if(buf.length<4)break}
+    const i=pos-bs,h=hdr(buf,i);
+    if(!h||h.sr!==first.h.sr){pos++;continue} // skip junk (tags, damage) until the next frame
+    if(n===off.length){const o=new Uint32Array(n*2);o.set(off);off=o}
+    off[n++]=pos;pos+=h.len;
+  }
+  return n>100?{sr:first.h.sr,spf:first.h.spf,off:off.subarray(0,n),blob}:null;
+}
+function vbrWrap(el){
+  if(!el||el.__vbr)return;const V=el.__vbr={ix:null,base:0,busy:false,run:false,hook:null,logical:"",tok:0,slice:null,pend:null};
+  const nPlay=el.play.bind(el),nPause=el.pause.bind(el);V.nPlay=nPlay;
+  el.play=()=>{if(V.busy){V.run=true;return Promise.resolve()}return nPlay()};
+  el.pause=()=>{if(V.busy){V.run=false;return}nPause()};
+  const PD=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,"paused");
+  Object.defineProperty(el,"paused",{configurable:true,get(){return V.busy?!V.run:PD.get.call(el)}});
+  const nct=v=>v===undefined?VBR_D.ct.get.call(el):VBR_D.ct.set.call(el,v);
+  Object.defineProperty(el,"currentTime",{configurable:true,
+    get(){return V.busy?V.base:nct()+V.base},
+    set(v){v=+v||0;if(!V.ix){if(V.building)V.pend={t:v,at:Date.now(),run:!el.paused};nct(v);return}vbrJump(el,v)}});
+  Object.defineProperty(el,"duration",{configurable:true,get(){return V.ix?V.ix.off.length*V.ix.spf/V.ix.sr:VBR_D.du.get.call(el)}});
+  Object.defineProperty(el,"src",{configurable:true,get(){return V.logical||VBR_D.src.get.call(el)},
+    set(u){vbrReset(el);V.logical=String(u||"");VBR_D.src.set.call(el,u);vbrPrep(el,V.logical)}});
+  // while we swap in the exact piece, hide the player's internal load/pause/play events from the app
+  for(const ev of["abort","emptied","loadstart","pause","play","playing","waiting","loadedmetadata","loadeddata","canplay","canplaythrough","durationchange","seeking","seeked","timeupdate","ended","error"])
+    el.addEventListener(ev,e=>{if(V.busy){if(V.hook)V.hook(e);e.stopImmediatePropagation()}},true);
+  el.addEventListener("emptied",()=>{if(!V.busy&&!VBR_D.src.get.call(el))vbrReset(el)});
+}
+function vbrReset(el){const V=el.__vbr;V.tok++;V.ix=null;V.base=0;V.busy=false;V.pend=null;V.building=false;V.logical="";if(V.slice){URL.revokeObjectURL(V.slice);V.slice=null}}
+async function vbrPrep(el,u){
+  const V=el.__vbr,tok=V.tok;if(!/^blob:/.test(u)||S.vbrFix===false)return; // only audio saved on the phone (streamed files can't be read)
+  V.building=true;
+  try{const bl=await (await fetch(u)).blob();if(V.tok!==tok)return;
+    const ix=await vbrIndex(bl);if(V.tok!==tok)return;V.building=false;if(!ix)return;
+    V.ix=ix;const p=V.pend;V.pend=null;
+    if(p){const t=p.t+(p.run&&!el.paused?(Date.now()-p.at)/1000*(el.playbackRate||1):0);vbrJump(el,t)} // a jump made while reading: redo it exactly
+  }catch(e){V.building=false;logErr("vbr index: "+(e.message||e))}
+}
+function vbrJump(el,t){
+  const V=el.__vbr,ix=V.ix,tok=++V.tok;const fd=ix.spf/ix.sr;
+  let k=Math.max(0,Math.min(ix.off.length-1,Math.floor(t/fd)));
+  const run=V.busy?V.run:!el.paused,rate=el.playbackRate||1;
+  V.busy=true;V.run=run;V.base=k*fd;
+  const old=V.slice;V.slice=URL.createObjectURL(ix.blob.slice(ix.off[k]));
+  const done=ok=>{if(V.tok!==tok)return;V.hook=null;V.busy=false;if(old)URL.revokeObjectURL(old);
+    if(!ok){V.base=0;V.ix=null;VBR_D.src.set.call(el,V.logical);try{nct0(el,t)}catch(e){}if(V.run)V.nPlay().catch(()=>{})}
+    el.dispatchEvent(new Event("seeked"));el.dispatchEvent(new Event("timeupdate"))};
+  const onMeta=()=>{if(V.tok!==tok)return;V.hook=null;
+    el.playbackRate=rate;if(V.run)V.nPlay().then(()=>done(true)).catch(()=>done(true));else done(true)};
+  const onErr=()=>{if(V.tok!==tok)return;V.hook=null;logErr("vbr jump failed");done(false)};
+  V.hook=e=>{if(e.type==="loadedmetadata")onMeta();else if(e.type==="error")onErr()};
+  el.defaultPlaybackRate=rate;VBR_D.src.set.call(el,V.slice);
+}
+function nct0(el,v){VBR_D.ct.set.call(el,v)}
+vbrWrap(document.getElementById("au"));
+vbrWrap(MPA);
 boot();
 
 /* v18: back to top — floating ↑ after scrolling down, or tap the screen's title bar */
