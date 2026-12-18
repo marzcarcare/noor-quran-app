@@ -1520,6 +1520,9 @@ au.addEventListener("ended",async()=>{
   toast("Surah finished");
 });
 au.addEventListener("seeked",()=>{if(!playing())tick()});
+// v19.6: after a long pause the phone may reload the audio without "loadedmetadata" — a seek left waiting then stopped the highlight (pendSeek never cleared). Finish it as soon as the audio really plays.
+["playing","canplay"].forEach(ev=>au.addEventListener(ev,()=>{if(cur&&cur.pendSeek!=null&&au.readyState>=1){const s=cur.pendSeek;cur.pendSeek=null;if(Math.abs(au.currentTime-s)>0.6)try{au.currentTime=s}catch(e){}}if(cur&&playing()){cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}}));
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&cur&&!MIN){try{tick()}catch(e){}}});
 // v12.6: in the background requestAnimationFrame stops, so the highlight/progress loop (tick) and the
 // custom-range stop never ran. "timeupdate" still fires while the screen is off / app in background.
 au.addEventListener("timeupdate",()=>{sleepCheck();if(!cur)return;
@@ -5524,6 +5527,344 @@ function lrecSheet(){const L=Object.values(installed).filter(p=>p.type==="timing
     if(b.dataset.lrc){closeSheet();lrecSet(b.dataset.lrc);return}
     const id=b.dataset.lradd;if(!navigator.onLine)return toast("No internet connection");closeSheet();dlPack(id);toast("Adding reciter…");
     let k=0;const t=setInterval(()=>{k++;if(installed[id]){clearInterval(t);lrecSet(id)}else if(k>90)clearInterval(t)},1000)}}
+/* ================= v20: KIDS ARENA — 6 games, daily challenge, review, Juz Amma map, family board, certificates, star shop, parents ================= */
+document.head.insertAdjacentHTML("beforeend",`<style>
+.sheet.kafull{height:86vh}
+.kacard{display:flex;gap:12px;align-items:center;width:calc(100% - 24px);margin:8px 12px;padding:16px;border-radius:18px;background:linear-gradient(135deg,#f0a93b,#d9572f);color:#fff;text-align:left;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.kacard .kci{font-size:38px;line-height:1}.kacard b{font-size:18px;display:block}.kacard small{opacity:.95;font-size:13px}
+.kah{display:flex;align-items:center;gap:8px;margin:0 0 10px}.kah b{flex:1;font-size:17px}.kah span{font-size:14px;color:var(--muted);white-space:nowrap}
+.kax{width:36px;height:36px;border-radius:50%;background:var(--bg);border:1px solid var(--line);font-size:22px;line-height:1}
+.katop{display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;background:linear-gradient(135deg,#1f4d3f,#2f6b57);color:#fff;margin-bottom:12px}
+.katop .kav{width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.18);font-size:34px;display:flex;align-items:center;justify-content:center}
+.katop .kan{flex:1}.katop .kan b{font-size:18px;display:block}.katop .kan small{opacity:.85}
+.katop .kst{text-align:center;font-weight:800;font-size:18px}.katop .kst small{display:block;font-weight:400;font-size:11px;opacity:.85}
+.kagoal{height:8px;border-radius:5px;background:rgba(255,255,255,.25);margin-top:6px;overflow:hidden}.kagoal i{display:block;height:100%;background:#ffd166;border-radius:5px}
+.kadaily{display:block;width:100%;padding:16px;border-radius:18px;background:linear-gradient(135deg,#6a4fd8,#3b7dd8);color:#fff;text-align:left;margin-bottom:10px}
+.kadaily b{font-size:18px;display:block}.kadaily.done{background:linear-gradient(135deg,#3c9a73,#1f4d3f)}
+.kagrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.kag{padding:14px 10px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);text-align:center;min-height:108px}
+.kag i{font-style:normal;font-size:34px;display:block}.kag b{display:block;font-size:15px;margin-top:4px}.kag small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.3}
+.kag.off{opacity:.45}
+.karow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 4px}
+.karow button{padding:10px 4px;border-radius:14px;background:var(--card);border:1.5px solid var(--line);font-size:12px}.karow button i{font-style:normal;font-size:24px;display:block}
+.karng{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.karng button{padding:6px 12px;border-radius:20px;border:1.5px solid var(--line);background:var(--card);font-size:13px}.karng button.on{background:var(--green);color:#fff;border-color:var(--green)}
+.kaq .ra.qz{font-size:30px}.kap{text-align:center;font-weight:600;margin:6px 0}
+.kablank{display:inline-block;min-width:70px;border-bottom:3px dashed var(--gold);color:transparent}
+.kaline{min-height:64px;border:2px dashed var(--line);border-radius:14px;padding:6px 10px;direction:rtl;text-align:right;font-family:AmiriQuran,serif;font-size:28px;line-height:1.9;margin:8px 0}
+.kaline span{display:inline-block;margin:0 4px;color:var(--green2);animation:kapop .25s}
+.katiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;direction:rtl;margin-top:8px}
+.katiles button{font-family:AmiriQuran,serif;font-size:26px;padding:4px 14px 10px;border-radius:14px;background:var(--goldbg);border:1.5px solid var(--gold);line-height:1.8}
+.katiles button.gone{visibility:hidden}
+.kashake{animation:kashake .4s}
+@keyframes kashake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+@keyframes kapop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+.kamatch{display:grid;grid-template-columns:1fr 1fr;gap:10px}.kamatch div{display:grid;gap:8px;align-content:start}
+.kamatch button{padding:10px 6px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:14px;min-height:54px}
+.kamatch .kml{font-family:AmiriQuran,serif;font-size:26px;direction:rtl;line-height:1.6}
+.kamatch button.sel{border-color:#3b7dd8;background:#dde9fb}.kamatch button.done{background:#d9eee4;border-color:#3c9a73;opacity:.75}
+.kalet{font-family:AmiriQuran,serif;font-size:64px;text-align:center;color:var(--gold);line-height:1.3}
+.kahunt{direction:rtl;text-align:center;font-family:AmiriQuran,serif;font-size:40px;line-height:2.2;margin:6px 0}
+.kahunt .kc{cursor:pointer;border-radius:6px}.kahunt .kc.f{color:#1e8a5a;background:#c9efdb}.kahunt .kc.x{color:#c43c3c}.kahunt .kc.hint{background:#ffe7a3}
+.kaplay{display:block;margin:10px auto;width:96px;height:96px;border-radius:50%;background:var(--green);color:#fff;font-size:42px;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.kaplay.on{animation:kapulse 1s infinite}@keyframes kapulse{50%{transform:scale(1.07)}}
+.kafb{margin:12px 0 8px;padding:10px;border-radius:12px;text-align:center;font-weight:700;font-size:16px}.kafb.ok{background:#d9eee4;color:#1f6b4c}.kafb.no{background:#f6dcdc;color:#8c2f2f}
+.kafb .ra{display:block;font-size:24px;text-align:center;color:var(--ink);font-weight:400}
+.kares{text-align:center}.kares .big{font-size:64px}.kares .stars{font-size:40px;letter-spacing:6px}
+.kamap{position:relative;padding:8px 0 20px}.kamap:before{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:4px dotted var(--line);transform:translateX(-50%)}
+.kanode{position:relative;display:flex;flex-direction:column;align-items:center;width:110px;margin:6px 0}
+.kanode button{width:72px;height:72px;border-radius:50%;border:4px solid #fff;background:linear-gradient(135deg,#f0a93b,#d9572f);color:#fff;font-size:22px;font-weight:800;box-shadow:0 3px 10px rgba(0,0,0,.2)}
+.kanode.lock button{background:#b9b4a8}.kanode.done button{background:linear-gradient(135deg,#3c9a73,#1f4d3f)}.kanode.next button{animation:kapulse 1.2s infinite}
+.kanode small{font-size:12px;text-align:center;line-height:1.2;margin-top:2px;background:var(--card);padding:0 4px;border-radius:6px}.kanode .ks{font-size:13px;letter-spacing:1px}
+.kafam{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;background:var(--card);border:1.5px solid var(--line);margin-bottom:8px}
+.kafam .m{font-size:28px;width:34px;text-align:center}.kafam .a{font-size:30px}.kafam .n{flex:1}.kafam .n b{display:block}.kafam .n small{color:var(--muted)}.kafam .p{font-weight:800;font-size:20px;color:var(--gold)}
+.kashop{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.kashop button{padding:10px 4px;border-radius:14px;background:var(--card);border:1.5px solid var(--line);font-size:12px}.kashop button i{font-style:normal;font-size:34px;display:block}
+.kashop button.own{border-color:#3c9a73}.kashop button.use{background:#d9eee4;border-color:#3c9a73}
+.kashop .sw{display:block;width:40px;height:40px;border-radius:50%;margin:0 auto 4px;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.kabar{display:flex;align-items:flex-end;gap:6px;height:90px;margin:10px 0}.kabar div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:var(--muted)}
+.kabar i{display:block;width:100%;background:var(--green2);border-radius:5px 5px 0 0;min-height:3px}
+body.dark .kamatch button.sel{background:#22364f}body.dark .kamatch button.done,body.dark .kafb.ok{background:#1d3a30}body.dark .kafb.no{background:#4a2424}
+</style>`);
+
+const KA_GAMES=[
+  ["listen","🎧","Listen & find","Hear an ayah, find its surah"],
+  ["order","🧩","Build the ayah","Tap the words in order"],
+  ["missing","✏️","Missing word","Which word fits?"],
+  ["match","🔗","Match meanings","Word ↔ meaning"],
+  ["letter","🔤","Letter hunt","Find every letter"],
+  ["surah","📖","Which surah?","Read and choose"]];
+const KA_LETTERS=["ب","ت","ج","ح","خ","د","ذ","ر","ز","س","ش","ص","ض","ط","ع","غ","ف","ق","ك","ل","م","ن","ه","و","ي"];
+const KA_AVATARS=[["🧒",0],["👧",0],["👦",0],["🐱",15],["🐼",15],["🦁",20],["🐢",20],["🦉",25],["🐬",25],["🦋",30],["🐪",30],["🚀",40],["🌙",40],["⭐",50],["🏆",80]];
+const KA_THEMES=[["mint","Mint","#1d6b52",60],["ocean","Ocean","#1f4f7a",60],["rose","Rose","#7a2f45",60],["sand","Sand","#0F4C4C",0]];
+const KA_MARKS=/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/;
+const kaBare=w=>String(w||"").replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,"").replace(/ٱ/g,"ا");
+let KDZ=null,KZS=null,KA_TP=null,KA_WBW=null,kaTimer=0;
+
+function kaSt(){if(!P)return {};if(!KDZ||KDZ._p!==P.id){KDZ=load(pk("ka"))||{};KDZ._p=P.id}
+  const d={st:{n:0,best:0,last:""},wk:{},hist:{},rv:[],lvl:{},sx:{},gs:0,spent:0,own:{},av:"🧒",goal:10,daily:{d:"",done:0,score:0},sb:0,range:"amma"};
+  for(const k in d)if(KDZ[k]==null)KDZ[k]=d[k];return KDZ}
+function kaSave(){if(P&&KDZ&&KDZ._p===P.id)save(pk("ka"),KDZ)}
+function kaStars(){const k=kaSt();return Math.max(0,(k.gs||0)-(k.spent||0))}
+function kaDayAdd(n,ok){const k=kaSt(),t=dstr();const h=k.hist[t]||(k.hist[t]=[0,0]);h[0]+=n;h[1]+=ok;
+  const cut=new Date();cut.setDate(cut.getDate()-60);const c=dstr(cut);for(const x of Object.keys(k.hist))if(x<c)delete k.hist[x];for(const x of Object.keys(k.wk))if(x<c)delete k.wk[x]}
+function kaAward(n){if(!n)return;const k=kaSt();k.gs+=n;const t=dstr();k.wk[t]=(k.wk[t]||0)+n}
+function kaToday(){const h=kaSt().hist[dstr()];return h?h[0]:0}
+function kaPool(){const r=kaSt().range||"amma";return quizPool(r)}
+function kaDue(){const t=dstr();return kaSt().rv.filter(x=>x.due<=t)}
+function kaStreakNow(){const k=kaSt();const y=new Date();y.setDate(y.getDate()-1);return (k.st.last===dstr()||k.st.last===dstr(y))?k.st.n:0}
+function kaWeekStars(k){let n=0;for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()-i);n+=(k&&k.wk&&k.wk[dstr(d)])||0}return n}
+
+function kaShow(h){setSheet(h);$("#sheet").classList.add("kafull")}
+{const _os=openSheet;openSheet=function(h){$("#sheet").classList.remove("kafull");return _os(h)}}
+/* ---- sounds ---- */
+let kaAC=null;
+function kaBeep(ok){if(kaSt().mute)return;try{kaAC=kaAC||new (window.AudioContext||window.webkitAudioContext)();const now=kaAC.currentTime;
+  (ok?[660,880]:[300,220]).forEach((f,i)=>{const o=kaAC.createOscillator(),g=kaAC.createGain();o.type=ok?"triangle":"sine";o.frequency.value=f;g.gain.setValueAtTime(0.0001,now+i*.12);g.gain.exponentialRampToValueAtTime(0.18,now+i*.12+.02);g.gain.exponentialRampToValueAtTime(0.0001,now+i*.12+.2);o.connect(g);g.connect(kaAC.destination);o.start(now+i*.12);o.stop(now+i*.12+.22)})}catch(e){}}
+
+/* ---- reciter audio for "Listen & find" ---- */
+const KAU=new Audio();KAU.preload="auto";let kaClip=null,kaSrcCh=null;
+KAU.addEventListener("timeupdate",()=>{if(kaClip&&KAU.currentTime*1000>=kaClip.to){KAU.pause();kaClip=null;const b=document.querySelector(".kaplay");if(b)b.classList.remove("on")}});
+KAU.addEventListener("pause",()=>{const b=document.querySelector(".kaplay");if(b)b.classList.remove("on")});
+function kaStopAudio(){kaClip=null;try{KAU.pause()}catch(e){}}
+function kaListenOk(ch){const rec=S.reciter;if(!rec||!installed[rec]||installed[rec].type!=="timing"||!KA_TP)return false;const su=KA_TP.data?.surahs?.[ch];if(!su||!su.v||!su.v.length)return false;
+  return !!(audioIdx[rec]?.[ch]||(navigator.onLine&&su.u))}
+function kaListenPool(){return kaPool().filter(kaListenOk)}
+async function kaSrcFor(ch){const rec=S.reciter;const su=KA_TP?.data?.surahs?.[ch];let src=null;
+  if(audioIdx[rec]?.[ch]){try{src=await Store.src(`audio/${rec}/${ch}.mp3`);if(src.includes("_capacitor_file_")||window.__blobAll)src=URL.createObjectURL(await (await fetch(src)).blob())}catch(e){src=null}}
+  if(!src&&su&&su.u&&navigator.onLine)src=su.u;return src}
+async function kaPlayClip(ch,ai){const z=KA_TP?.data?.surahs?.[ch]?.v?.[ai-1];if(!z)return;
+  try{au.pause()}catch(e){}try{if(typeof MPA!=="undefined"&&MIN&&!MPA.paused&&typeof mpUserToggle==="function")mpUserToggle()}catch(e){}try{if(typeof adaStop==="function"&&adaId!=null)adaStop()}catch(e){}
+  const btn=document.querySelector(".kaplay");if(btn)btn.classList.add("on");
+  const wait=ev=>new Promise(r=>{const f=()=>{KAU.removeEventListener(ev,f);r()};KAU.addEventListener(ev,f);setTimeout(r,5000)});
+  if(kaSrcCh!==ch){const src=await kaSrcFor(ch);if(!src){toast("No audio for this surah");if(btn)btn.classList.remove("on");return}KAU.src=src;kaSrcCh=ch;await wait("loadedmetadata")}
+  const target=z[0]/1000;KAU.playbackRate=1;try{KAU.currentTime=target}catch(e){}await wait("seeked");
+  if(Math.abs(KAU.currentTime-target)>1&&!KAU.src.startsWith("blob:")){try{const bl=await (await fetch(KAU.src)).blob();KAU.src=URL.createObjectURL(bl);await wait("loadedmetadata");KAU.currentTime=target;await wait("seeked")}catch(e){}}
+  kaClip={to:Math.min(z[1],z[0]+9000)};
+  KAU.play().catch(()=>{if(btn)btn.classList.remove("on");toast("Tap ▶ to listen")})}
+setInterval(()=>{if($("#sheet").classList.contains("hidden")){$("#sheet").classList.remove("kafull");if(!KAU.paused)kaStopAudio();if(KZS){clearInterval(kaTimer);KZS=null}}},600);
+
+async function kaPrep(){try{KA_TP=S.reciter&&installed[S.reciter]&&installed[S.reciter].type==="timing"?await getPack(S.reciter):null}catch(e){KA_TP=null}
+  try{const id=S.wbw&&installed[S.wbw]?S.wbw:(Object.values(installed).find(p=>p.type==="wbw")||{}).id;KA_WBW=id?await getPack(id):null}catch(e){KA_WBW=null}}
+
+/* ---- questions ---- */
+function kaVerseFrom(chs,f){for(let t=0;t<60;t++){const vs=core.verses[rnd(chs)]||[];const ok=f?vs.filter(f):vs;if(ok.length)return rnd(ok)}return null}
+function kaSurahOpts(ch){let others=shuffle(kaPool().filter(c=>c!==ch)).slice(0,3);
+  if(others.length<3){const extra=shuffle(core.chapters.map(c=>c.id).filter(c=>c!==ch&&!others.includes(c)&&(c>=78||c===1)));others=others.concat(extra).slice(0,3)}
+  return shuffle([ch,...others])}
+function kaOptsMount(root,ans,done){const bs=[...root.querySelectorAll(".kaopt")];bs.forEach(b=>b.onclick=()=>{if(b.closest(".kaq").dataset.done)return;b.closest(".kaq").dataset.done=1;const i=+b.dataset.i;
+  bs.forEach((x,k)=>x.classList.add(k===ans?"right":k===i?"wrong":"qdim"));done(i===ans)})}
+const kaOptsHtml=(arr,ar)=>`<div class="qzo">${arr.map((o,i)=>`<button class="qbtn kaopt" data-i="${i}">${ar?`<span class="ra qo">${esc(o)}</span>`:esc(o)}</button>`).join("")}</div>`;
+const kaChLab=c=>`${c}. ${chName(c)}`;
+
+function kaQSurah(v){v=v||kaVerseFrom(kaPool());if(!v)return null;const ch=+v.k.split(":")[0];const o=kaSurahOpts(ch);
+  return {t:"surah",k:v.k,ch,sol:kaChLab(ch),html:`<div class="ra qz">${esc(v.w.join(" "))}</div><p class="kap">Which surah is this ayah from?</p>${kaOptsHtml(o.map(kaChLab))}`,mount:(r,done)=>kaOptsMount(r,o.indexOf(ch),done)}}
+
+function kaQMissing(v,chs){v=v||kaVerseFrom(chs||kaPool(),x=>x.w.length>=3);if(!v||v.w.length<3)return null;const ch=+v.k.split(":")[0];
+  let j=Math.floor(Math.random()*v.w.length);for(let t=0;t<8&&kaBare(v.w[j]).length<2;t++)j=Math.floor(Math.random()*v.w.length);
+  const right=v.w[j],seen=new Set([kaBare(right)]),wrong=[];const src=kaPool();
+  for(let t=0;t<80&&wrong.length<3;t++){const vv=kaVerseFrom(src);if(!vv)break;const w=rnd(vv.w);const b=kaBare(w);if(b.length>=2&&!seen.has(b)){seen.add(b);wrong.push(w)}}
+  if(wrong.length<3)return null;const o=shuffle([right,...wrong]);
+  return {t:"missing",k:v.k,ch,sol:right,solAr:1,html:`<div class="ra qz">${v.w.map((w,i)=>i===j?`<span class="kablank">${esc(w)}</span>`:esc(w)).join(" ")}</div><p class="kap">${esc(chName(ch))} ${v.k} — which word is missing?</p>${kaOptsHtml(o,1)}`,mount:(r,done)=>kaOptsMount(r,o.indexOf(right),done)}}
+
+function kaQOrder(v,chs){v=v||kaVerseFrom(chs||kaPool(),x=>x.w.length>=3&&x.w.length<=9)||kaVerseFrom(chs||kaPool(),x=>x.w.length>=3);if(!v||v.w.length<2)return null;const ch=+v.k.split(":")[0];
+  const part=v.w.length>9;const words=v.w.slice(0,part?7:v.w.length);let idx=words.map((_,i)=>i);for(let t=0;t<6;t++){shuffle(idx);if(idx.some((x,i)=>x!==i))break}
+  return {t:"order",k:v.k,ch,sol:words.join(" "),solAr:1,html:`<p class="kap">${esc(chName(ch))} ${v.k}${part?" — first part":""}: tap the words in order</p><div class="kaline" id="kaLine"></div><div class="katiles">${idx.map(i=>`<button data-i="${i}">${esc(words[i])}</button>`).join("")}</div>`,
+    mount:(r,done)=>{let pos=0,mist=0;r.querySelectorAll(".katiles button").forEach(b=>b.onclick=()=>{if(pos>=words.length||b.classList.contains("gone"))return;
+      if(words[+b.dataset.i]===words[pos]){b.classList.add("gone");$("#kaLine").insertAdjacentHTML("beforeend",`<span>${esc(words[pos])}</span>`);pos++;kaTick();if(pos>=words.length)done(mist<=1)}
+      else{mist++;b.classList.remove("kashake");void b.offsetWidth;b.classList.add("kashake");kaBeep(false)}})}}}
+
+function kaQMatch(v,chs){const M=KA_WBW?.data?.m;if(!M)return null;const pick=[];const usedA=new Set(),usedM=new Set();
+  for(let t=0;t<40&&pick.length<4;t++){const vv=v&&t<6?v:kaVerseFrom(chs||kaPool());if(!vv)break;const m=M[vv.k]||[];const i=Math.floor(Math.random()*vv.w.length);const a=vv.w[i],mm=(m[i]||"").trim();
+    if(!mm||mm.length>40||usedA.has(kaBare(a))||usedM.has(mm))continue;usedA.add(kaBare(a));usedM.add(mm);pick.push({a,m:mm,k:vv.k})}
+  if(pick.length<4)return null;const k0=(v||pick[0]).k;const ch=+k0.split(":")[0];const R=shuffle(pick.map((_,i)=>i));
+  return {t:"match",k:k0,ch,html:`<p class="kap">Tap a word, then its meaning</p><div class="kamatch"><div>${pick.map((p,i)=>`<button class="kml" data-l="${i}">${esc(p.a)}</button>`).join("")}</div><div>${R.map(i=>`<button class="kmr" data-r="${i}">${esc(kaCap(pick[i].m))}</button>`).join("")}</div></div>`,
+    mount:(r,done)=>{let sel=-1,mist=0,got=0;const L=[...r.querySelectorAll(".kml")],Rb=[...r.querySelectorAll(".kmr")];
+      L.forEach(b=>b.onclick=()=>{if(b.classList.contains("done"))return;L.forEach(x=>x.classList.remove("sel"));b.classList.add("sel");sel=+b.dataset.l});
+      Rb.forEach(b=>b.onclick=()=>{if(b.classList.contains("done"))return;if(sel<0){const l=L.find(x=>!x.classList.contains("done"));if(l){l.classList.remove("kashake");void l.offsetWidth;l.classList.add("kashake")}return}
+        if(+b.dataset.r===sel){b.classList.add("done");L[sel].classList.remove("sel");L[sel].classList.add("done");sel=-1;got++;kaTick();if(got>=4)done(mist<=1)}
+        else{mist++;b.classList.remove("kashake");void b.offsetWidth;b.classList.add("kashake");kaBeep(false)}})}}}
+function kaCap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
+
+function kaClusters(w){const out=[];for(const c of w){if(KA_MARKS.test(c)&&out.length)out[out.length-1]+=c;else out.push(c)}return out}
+const kaBase=c=>c.charAt(0);
+function kaQLetter(v,chs){let tg=null;for(let t=0;t<30&&!v;t++){tg=rnd(KA_LETTERS);v=kaVerseFrom(chs||kaPool(),x=>{if(x.w.length>6)return false;const n=x.w.join("").split("").filter(c=>c===tg).length;return n>=1&&n<=6})}
+  if(!v)return null;if(!tg){const have=KA_LETTERS.filter(L=>v.w.join("").includes(L));if(!have.length)return null;tg=rnd(have)}
+  const ch=+v.k.split(":")[0];const words=v.w.slice(0,8).map(kaClusters);const total=words.flat().filter(c=>kaBase(c)===tg).length;if(!total)return null;
+  return {t:"letter",k:v.k,ch,html:`<div class="kalet">${tg}</div><p class="kap">Find every <b class="ra" style="font-size:22px">${tg}</b> in this ayah · <span id="kaCnt">0</span>/${total}</p><div class="kahunt">${words.map(w=>`<span class="kw">${w.map(c=>`<span class="kc" data-b="${kaBase(c)===tg?1:0}">${esc(c)}</span>`).join("")}</span>`).join(" ")}</div><p class="kap" style="font-weight:400;font-size:13px;color:var(--muted)">${esc(chName(ch))} ${v.k}</p>`,
+    mount:(r,done)=>{let got=0,mist=0;r.querySelectorAll(".kc").forEach(s=>s.onclick=()=>{if(s.classList.contains("f")||got>=total)return;
+      if(s.dataset.b==="1"){s.classList.remove("hint");s.classList.add("f");got++;$("#kaCnt").textContent=got;kaTick();if(got>=total)done(mist<=1)}
+      else{mist++;s.classList.add("x");setTimeout(()=>s.classList.remove("x"),500);kaBeep(false);
+        if(mist>=2){const h=[...r.querySelectorAll('.kc[data-b="1"]:not(.f)')][0];if(h)h.classList.add("hint")}}})}}}
+
+function kaQListen(v){let chs=kaListenPool();if(v){const c=+v.k.split(":")[0];if(!kaListenOk(c))return kaQSurah(v);chs=[c]}if(!chs.length)return null;
+  if(!v){const ch=rnd(chs);const n=KA_TP.data.surahs[ch].v.length;v=(core.verses[ch]||[])[Math.floor(Math.random()*Math.min(n,core.verses[ch].length))]}if(!v)return null;
+  const ch=+v.k.split(":")[0],ai=+v.k.split(":")[1];const o=kaSurahOpts(ch);
+  return {t:"listen",k:v.k,ch,sol:kaChLab(ch),html:`<button class="kaplay" id="kaPlay">▶</button><p class="kap">Which surah is the reciter reading?</p>${kaOptsHtml(o.map(kaChLab))}`,
+    mount:(r,done)=>{$("#kaPlay").onclick=()=>kaPlayClip(ch,ai);kaPlayClip(ch,ai);kaOptsMount(r,o.indexOf(ch),ok=>{done(ok);const ra=document.createElement("div");ra.className="ra qz";ra.style.fontSize="22px";ra.textContent=v.w.join(" ");$("#kaPlay").after(ra)})}}}
+
+function kaTypesOk(){const t=["order","missing","letter","surah"];if(KA_WBW)t.push("match");if(kaListenPool().length)t.push("listen");return t}
+function kaMake(type,v,chs){switch(type){case "surah":return kaQSurah(v);case "missing":return kaQMissing(v,chs);case "order":return kaQOrder(v,chs);case "match":return kaQMatch(v,chs);case "letter":return kaQLetter(v,chs);case "listen":return kaQListen(v)}return null}
+function kaTick(){kaBeep(true)}
+
+/* ---- session runner ---- */
+function kaSession(o){kaStopAudio();clearInterval(kaTimer);KZS=Object.assign({i:0,score:0,res:[]},o);
+  if(KZS.timer){KZS.left=KZS.timer;const s=KZS;kaTimer=setInterval(()=>{if(KZS!==s){clearInterval(kaTimer);return}s.left--;const e=$("#kaT");if(e)e.textContent=Math.max(0,s.left);if(s.left<=0){clearInterval(kaTimer);kaEnd()}},1000)}
+  kaNext()}
+function kaNext(){const s=KZS;if(!s)return;if(!s.timer&&s.i>=s.n)return kaEnd();
+  let q=null;for(let t=0;t<8&&!q;t++){try{q=s.gen(s.i,t)}catch(e){try{logErr("kids q: "+(e.message||e))}catch(_){}q=null}}
+  if(!q){toast("Could not make a question");return kaEnd()}s.i++;s.q=q;s.ans=false;kaStopAudio();
+  kaShow(`<div class="kah"><button class="kax" id="kaBack">‹</button><b>${esc(s.title)}</b><span>${s.timer?`⏱ <i id="kaT" style="font-style:normal">${s.left}</i>s`:`${s.i}/${s.n}`} · ⭐ ${s.score}</span></div><div class="kaq">${q.html}</div><div id="kaF"></div>`);
+  $("#sheet").onclick=null;$("#kaBack").onclick=()=>{clearInterval(kaTimer);KZS=null;kaStopAudio();kaHome()};
+  q.mount($("#sheet"),ok=>kaAnswered(s,q,ok))}
+function kaAnswered(s,q,ok){if(KZS!==s||s.ans)return;s.ans=true;if(ok)s.score++;s.res.push(ok);kaRecord(q,ok,s);if(q.t!=="order"&&q.t!=="match"&&q.t!=="letter"||!ok)kaBeep(ok);else kaBeep(true);
+  const sp=$("#sheet .kah span");if(sp)sp.innerHTML=s.timer?`⏱ <i id="kaT" style="font-style:normal">${Math.max(0,s.left)}</i>s · ⭐ ${s.score}`:`${s.i}/${s.n} · ⭐ ${s.score}`;
+  if(s.timer){setTimeout(()=>{if(KZS===s&&s.left>0)kaNext()},ok?400:1100);if(!ok&&q.sol)$("#kaF").innerHTML=`<div class="kafb no">${q.solAr?`<span class="ra">${esc(q.sol)}</span>`:esc(q.sol)}</div>`;return}
+  const praise=["✅ MashaAllah!","✅ Excellent!","✅ Well done!","✅ Super!"];
+  $("#kaF").innerHTML=`<div class="kafb ${ok?"ok":"no"}">${ok?rnd(praise):"❌ Not quite"+(q.sol?" — the answer:":"")}${!ok&&q.sol?(q.solAr?`<span class="ra">${esc(q.sol)}</span>`:`<div>${esc(q.sol)}</div>`):""}${!ok?`<div style="font-weight:400;font-size:13px;margin-top:4px">It will come again in your review 🔁</div>`:""}</div><button class="btn" id="kaN">${s.i>=s.n?"See result":"Next →"}</button>`;
+  $("#kaN").onclick=()=>kaNext();setTimeout(()=>{const n=$("#kaN");if(n)n.scrollIntoView({block:"nearest",behavior:"smooth"})},60)}
+function kaRecord(q,ok,s){const k=kaSt();kaDayAdd(1,ok?1:0);if(ok)kaAward(1);
+  if(q.ch){const x=k.sx[q.ch]||(k.sx[q.ch]=[0,0]);x[ok?0:1]++}
+  const i=k.rv.findIndex(r=>r.t===q.t&&r.k===q.k);
+  if(!ok&&q.k&&i<0){const d=new Date();d.setDate(d.getDate()+1);k.rv.push({t:q.t,k:q.k,due:dstr(d)});if(k.rv.length>60)k.rv.shift()}
+  else if(ok&&i>=0&&(s&&s.review||k.rv[i].due<=dstr()))k.rv.splice(i,1);
+  kaSave()}
+function kaEnd(){const s=KZS;if(!s)return;clearInterval(kaTimer);KZS=null;kaStopAudio();const k=kaSt();const n=s.timer?s.res.length:s.n;let extra="",title="Result";
+  if(s.onEnd){const r=s.onEnd(s)||{};extra=r.html||"";title=r.title||title;s.after=r.after}
+  kaSave();const pct=n?s.score/n:0;const st=s.timer?"":(pct>=.99?"⭐⭐⭐":pct>=.7?"⭐⭐":pct>=.4?"⭐":"");
+  kaShow(`<div class="kah"><button class="kax" id="kaBack">‹</button><b>${esc(title)}</b><span>⭐ ${kaStars()}</span></div><div class="kares"><div class="big">${s.timer?"⏱":pct>=.99?"🏆":pct>=.7?"🌟":pct>=.4?"👍":"📖"}</div>
+    <h2 style="margin:4px 0">${s.score} / ${n}</h2>${st?`<div class="stars">${st}</div>`:""}<p>${pct>=.99?"MashaAllah! Perfect!":pct>=.7?"Great job — keep going!":pct>=.4?"Good try! Practice makes perfect.":"Keep reading and try again 🌱"}</p>${extra}</div>
+    <button class="btn" id="kaAgain">🔄 Play again</button><button class="btn l" id="kaHomeB">🏠 Games home</button>`);
+  $("#sheet").onclick=null;$("#kaBack").onclick=kaHome;$("#kaHomeB").onclick=kaHome;$("#kaAgain").onclick=()=>s.again?s.again():kaHome();if(s.after)try{s.after()}catch(e){}
+  if(pct>=.99&&n>=5)celebrate("🏆","MashaAllah! Perfect score")}
+
+/* ---- modes ---- */
+function kaPlayGame(t){if(t==="listen"&&!kaListenPool().length){toast(S.reciter?"Download this reciter's audio (Library) to play offline":"Choose a reciter first");return}
+  if(t==="match"&&!KA_WBW){toast("Needs a word-by-word pack (Library → Word by word)");return}
+  const g=KA_GAMES.find(x=>x[0]===t);kaSession({title:g[1]+" "+g[2],n:10,gen:()=>kaMake(t),again:()=>kaPlayGame(t)})}
+function kaDaily(){const k=kaSt();const due=shuffle(kaDue()).slice(0,2);const types=kaTypesOk();
+  const plan=due.map(d=>({t:d.t,k:d.k}));const pool=shuffle(types.slice());while(plan.length<5)plan.push({t:pool[plan.length%pool.length]});shuffle(plan);
+  kaSession({title:"📅 Today's challenge",n:5,gen:(i,tr)=>{const p=plan[i];const v=p.k&&tr<2?verseByKey(p.k):null;return kaMake(tr>=4?"surah":p.t,v)},again:kaHome,
+    onEnd:s=>{const t=dstr(),y=new Date();y.setDate(y.getDate()-1);const first=k.daily.d!==t;k.daily={d:t,done:1,score:Math.max(s.score,k.daily.d===t?k.daily.score:0)};
+      if(k.st.last!==t){k.st.n=k.st.last===dstr(y)?k.st.n+1:1;k.st.last=t;k.st.best=Math.max(k.st.best,k.st.n)}
+      let b="";if(first&&s.score===5){kaAward(3);b=`<p>🎁 Bonus: +3 ⭐ for 5 / 5</p>`}
+      return {title:"Today's challenge",html:`<p style="font-size:20px">🔥 ${k.st.n} day${k.st.n>1?"s":""} in a row!</p>${b}<p style="color:var(--muted);font-size:13px">Come back tomorrow for a new challenge.</p>`}}})}
+function kaReview(){const due=kaDue();if(!due.length){toast("Nothing to review — well done!");return}const list=shuffle(due.slice()).slice(0,10);
+  kaSession({title:"🔁 Review",n:list.length,review:1,gen:(i,tr)=>{const d=list[i];return kaMake(tr>=3?"surah":d.t,verseByKey(d.k))},again:kaReview,
+    onEnd:()=>({html:`<p>${kaDue().length?`${kaDue().length} left to review`:"All reviewed ✓"}</p>`})})}
+function kaSpeed(){const types=["surah","missing"];kaSession({title:"⏱ Speed round",timer:60,n:999,gen:()=>kaMake(rnd(types)),again:kaSpeed,
+  onEnd:s=>{const k=kaSt();const best=s.score>k.sb;if(best)k.sb=s.score;if(best&&s.score>=5)celebrate("⚡","New record: "+s.score);return {title:"Speed round",html:`<p>${best?"🎉 New record!":"Your best: "+k.sb}</p>`}}})}
+
+/* ---- Juz Amma map ---- */
+const KA_MAP=[1,...Array.from({length:37},(_,i)=>114-i)];
+function kaLevel(ch){const types=["order","missing","letter"];if(KA_WBW)types.push("match");if(kaListenOk(ch))types.push("listen");const plan=shuffle(types.slice());while(plan.length<5)plan.push(rnd(types));
+  kaSession({title:"🗺 "+chName(ch),n:5,gen:(i,tr)=>{const t=tr>=3?"missing":plan[i];if(t==="listen")return kaQListen(kaVerseFrom([ch]));return kaMake(t,null,[ch])},again:()=>kaLevel(ch),
+    onEnd:s=>{const k=kaSt();const st=s.score>=5?3:s.score>=4?2:s.score>=3?1:0;const old=k.lvl[ch]||0;if(st>old)k.lvl[ch]=st;
+      const i=KA_MAP.indexOf(ch),nx=KA_MAP[i+1];if(st===3&&old<3)setTimeout(()=>celebrate("🏅","Certificate: "+chName(ch)),400);
+      return {title:chName(ch),html:`<div class="stars">${"⭐".repeat(st)}${"☆".repeat(3-st)}</div>${st?nx&&old===0?`<p>🔓 Next: ${esc(chName(nx))}</p>`:"":"<p>Get 3 of 5 right to open the next surah</p>"}${st===3?`<button class="btn" id="kaCertB">🏅 My certificate</button>`:""}`,after:()=>{const b=$("#kaCertB");if(b)b.onclick=()=>kaCert(ch)}}}})}
+function kaMapView(){const k=kaSt();let nextI=KA_MAP.findIndex(c=>!(k.lvl[c]>=1));if(nextI<0)nextI=KA_MAP.length;const pos=[10,38,66,38];
+  kaShow(`<div class="kah"><button class="kax" id="kaBack">‹</button><b>🗺 Juz Amma journey</b><span>${KA_MAP.filter(c=>k.lvl[c]).length}/${KA_MAP.length}</span></div>
+  <div class="note" style="margin:0 0 6px">Play each surah's level. 3 of 5 right opens the next one. 3 stars = a certificate 🏅</div>
+  <div class="kamap">${KA_MAP.map((c,i)=>{const s=k.lvl[c]||0,lock=i>nextI;return `<div class="kanode ${lock?"lock":s?"done":"next"}" style="margin-left:${pos[i%4]}%"><button data-lv="${c}">${lock?"🔒":c}</button><span class="ks">${s?"⭐".repeat(s):""}</span><small>${esc(chName(c))}</small></div>`}).join("")}</div>`);
+  $("#kaBack").onclick=kaHome;$("#sheet").onclick=e=>{const b=e.target.closest("[data-lv]");if(!b)return;const c=+b.dataset.lv;if(KA_MAP.indexOf(c)>nextI){toast("Finish the surahs before it first 🔒");return}kaLevel(c)};
+  setTimeout(()=>{const n=document.querySelector(".kanode.next");if(n)n.scrollIntoView({block:"center"})},80)}
+
+/* ---- family board ---- */
+function kaFamily(){const rows=profiles.map(p=>{const k=p.id===P.id?kaSt():(load(pkOf(p.id,"ka"))||{});const w=weekOf(p.id);const gs=kaWeekStars(k);return {p,av:k.av||(p.kid?"🧒":"🙂"),gs,ay:w.n,st:w.st,pts:gs+w.n}}).sort((a,b)=>b.pts-a.pts);
+  const md=["🥇","🥈","🥉"];
+  kaShow(`<div class="kah"><button class="kax" id="kaBack">‹</button><b>🏆 Family this week</b><span></span></div>
+  <div class="note" style="margin:0 0 8px">Points = game stars + ayahs read in the last 7 days. Everyone on this phone takes part.</div>
+  ${rows.map((r,i)=>`<div class="kafam"><span class="m">${md[i]||i+1}</span><span class="a">${r.av}</span><span class="n"><b>${esc(r.p.name)}</b><small>⭐ ${r.gs} game stars · 📖 ${r.ay} ayahs · 🔥 ${r.st}</small></span><span class="p">${r.pts}</span></div>`).join("")}
+  ${rows.length<2?`<div class="note">Add family members in Profiles to compete together.</div>`:""}
+  <button class="btn l" id="kaFamImg">↗ Share family report</button>`);
+  $("#kaBack").onclick=kaHome;$("#kaFamImg").onclick=()=>familyReport()}
+
+/* ---- certificates ---- */
+function kaCertList(){const k=kaSt();const set=new Set([...Object.keys(prog.sdone||{}).map(Number),...Object.keys(k.lvl).filter(c=>k.lvl[c]>=3).map(Number)]);const L=[...set].sort((a,b)=>a-b);
+  kaShow(`<div class="kah"><button class="kax" id="kaBack">‹</button><b>🏅 My certificates</b><span>${L.length}</span></div>
+  ${L.length?`<div class="mlist">${L.map(c=>`<button data-ct="${c}"><i>🏅</i><span><b>${esc(chName(c))}</b><small>${k.lvl[c]>=3?"⭐⭐⭐ level":""}${k.lvl[c]>=3&&prog.sdone?.[c]?" · ":""}${prog.sdone?.[c]?"Read the whole surah":""}</small></span></button>`).join("")}</div>`:`<div class="note">Read a whole surah, or get ⭐⭐⭐ in a Juz Amma level, to earn a certificate.</div>`}`);
+  $("#kaBack").onclick=kaHome;$("#sheet").onclick=e=>{const b=e.target.closest("[data-ct]");if(b)kaCert(+b.dataset.ct)}}
+async function kaCert(ch){const W=1080,H=1350;const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
+  try{await Promise.all([document.fonts.load('80px AmiriQuran'),document.fonts.load('700 60px UiSans'),document.fonts.load('700 60px UiTamil')])}catch(e){}
+  const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,"#fff9ea");g.addColorStop(1,"#f3e2b8");x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.strokeStyle="#b8892f";x.lineWidth=14;x.strokeRect(40,40,W-80,H-80);x.lineWidth=3;x.strokeRect(70,70,W-140,H-140);
+  for(const [cx,cy] of [[70,70],[W-70,70],[70,H-70],[W-70,H-70]]){x.fillStyle="#b8892f";x.beginPath();x.arc(cx,cy,18,0,7);x.fill()}
+  x.textAlign="center";x.fillStyle="#1f4d3f";x.font="64px AmiriQuran, serif";x.direction="rtl";x.fillText("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",W/2,190);x.direction="ltr";
+  x.font="800 76px UiSans, system-ui, sans-serif";x.fillStyle="#8c5a12";x.fillText("Certificate",W/2,320);
+  x.font="36px UiSans, system-ui, sans-serif";x.fillStyle="#5f584c";x.fillText("This is proudly presented to",W/2,400);
+  const k=kaSt();x.font="96px serif";x.fillText(k.av||"🧒",W/2,530);
+  x.font="800 84px UiSans, UiTamil, system-ui, sans-serif";x.fillStyle="#1f4d3f";x.fillText(P.name||"",W/2,650);
+  x.fillStyle="#b8892f";x.fillRect(W/2-220,680,440,4);
+  x.font="36px UiSans, system-ui, sans-serif";x.fillStyle="#5f584c";x.fillText(prog.sdone?.[ch]&&!(k.lvl[ch]>=3)?"for reading the whole of":"for learning",W/2,760);
+  x.font="800 64px UiSans, system-ui, sans-serif";x.fillStyle="#1f4d3f";x.fillText("Surah "+chName(ch),W/2,850);
+  const ca=core.chapters.find(z=>z.id===ch);if(ca&&ca.a){x.font="78px AmiriQuran, serif";x.direction="rtl";x.fillText(ca.a,W/2,960);x.direction="ltr"}
+  if(k.lvl[ch]>=3){x.font="64px serif";x.fillText("⭐ ⭐ ⭐",W/2,1060)}
+  x.font="40px UiSans, system-ui, sans-serif";x.fillStyle="#8c5a12";x.fillText("MashaAllah! Barakallahu feek",W/2,1140);
+  x.font="30px UiSans, system-ui, sans-serif";x.fillStyle="#5f584c";x.fillText(new Date().toLocaleDateString([], {day:"numeric",month:"long",year:"numeric"})+"  ·  Noor Quran",W/2,1220);
+  const url=c.toDataURL("image/png");
+  kaShow(`<div class="kah"><button class="kax" id="kaBack">‹</button><b>🏅 ${esc(chName(ch))}</b><span></span></div><img src="${url}" class="imgprev" style="width:100%;border-radius:12px"><button class="btn" id="kaCtSh">↗ Share certificate</button>`);
+  $("#kaBack").onclick=kaCertList;$("#kaCtSh").onclick=()=>Store.shareFile(`certificate-${ch}.png`,url.split(",")[1],"image/png").catch(()=>toast("Share failed"))}
+
+/* ---- star shop ---- */
+function kaShop(){const k=kaSt();const have=kaStars();
+  kaShow(`<div class="kah"><button class="kax" id="kaBack">‹</button><b>🛍 Star shop</b><span>⭐ ${have}</span></div>
+  <div class="note" style="margin:0 0 6px">Earn ⭐ in the games and spend them here.</div><h3>Avatars</h3>
+  <div class="kashop">${KA_AVATARS.map(([a,c])=>{const own=!c||k.own["av"+a];return `<button class="${k.av===a?"use":own?"own":""}" data-av="${a}" data-c="${c}"><i>${a}</i>${k.av===a?"✓ Using":own?"Use":"⭐ "+c}</button>`}).join("")}</div>
+  <h3>App colours</h3><div class="kashop">${KA_THEMES.map(([id,n,col,c])=>{const own=!c||k.own["th"+id];const on=(S.theme||"sand")===id;return `<button class="${on?"use":own?"own":""}" data-th="${id}" data-c="${c}"><span class="sw" style="background:${col}"></span>${esc(n)}<br>${on?"✓ Using":own?"Use":"⭐ "+c}</button>`}).join("")}</div>`);
+  $("#kaBack").onclick=kaHome;
+  $("#sheet").onclick=e=>{const b=e.target.closest("[data-av],[data-th]");if(!b)return;const c=+b.dataset.c;const key=b.dataset.av?"av"+b.dataset.av:"th"+b.dataset.th;
+    if(c&&!k.own[key]){if(kaStars()<c){toast(`Need ${c-kaStars()} more ⭐ — play a game!`);return}k.spent+=c;k.own[key]=1;celebrate(b.dataset.av||"🎨","Bought!")}
+    if(b.dataset.av)k.av=b.dataset.av;else{S.theme=b.dataset.th;saveSet();applyLook()}kaSave();kaShop()}}
+
+/* ---- parents ---- */
+function kaParents(){const k=kaSt();const days=[];for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const h=k.hist[dstr(d)]||[0,0];days.push({d,q:h[0],ok:h[1],sec:prog.days?.[dstr(d)]?.sec||0})}
+  const mx=Math.max(k.goal,...days.map(d=>d.q));const tq=days.reduce((a,d)=>a+d.q,0),tok=days.reduce((a,d)=>a+d.ok,0);
+  const weak=Object.entries(k.sx).filter(([c,v])=>v[0]+v[1]>=3&&v[0]/(v[0]+v[1])<0.85).map(([c,v])=>({c:+c,p:v[0]/(v[0]+v[1]),n:v[0]+v[1]})).sort((a,b)=>a.p-b.p).slice(0,5);
+  kaShow(`<div class="kah"><button class="kax" id="kaBack">‹</button><b>👪 For parents · ${esc(P.name)}</b><span></span></div>
+  <h3>Daily goal (questions)</h3><div class="karng">${[5,10,15,20,30].map(n=>`<button data-goal="${n}" class="${k.goal===n?"on":""}">${n}</button>`).join("")}</div>
+  <h3>Last 7 days</h3><div class="kabar">${days.map(d=>`<div><span>${d.q||""}</span><i style="height:${Math.round(d.q/mx*70)}%;${d.q>=k.goal?"background:#3c9a73":""}"></i>${d.d.toLocaleDateString([], {weekday:"narrow"})}</div>`).join("")}</div>
+  <div class="note">${tq} questions · ${tq?Math.round(tok/tq*100):0}% right · reading time ${fmtDur(days.reduce((a,d)=>a+d.sec,0))} · best speed round ${k.sb} · 🔥 best streak ${k.st.best}</div>
+  <h3>Needs practice</h3>${weak.length?`<div class="mlist">${weak.map(w=>`<button data-opens2="${w.c}"><i>📖</i><span><b>${esc(chName(w.c))}</b><small>${Math.round(w.p*100)}% right in ${w.n} questions</small></span></button>`).join("")}</div>`:`<div class="note">Not enough answers yet.</div>`}
+  <div class="note">🔁 ${kaDue().length} question${kaDue().length===1?"":"s"} waiting in review · ⭐ ${k.gs} stars earned, ${k.spent} spent</div>
+  <h3>Sound</h3><div class="karng"><button data-mute="0" class="${k.mute?"":"on"}">🔊 On</button><button data-mute="1" class="${k.mute?"on":""}">🔇 Off</button></div>`);
+  $("#kaBack").onclick=kaHome;
+  $("#sheet").onclick=e=>{const b=e.target.closest("[data-goal],[data-opens2],[data-mute]");if(!b)return;if(b.dataset.goal){k.goal=+b.dataset.goal;kaSave();kaParents()}
+    else if(b.dataset.mute){k.mute=b.dataset.mute==="1";kaSave();kaParents()}else{closeSheet();setTimeout(()=>openSurah(+b.dataset.opens2,1),80)}}}
+
+/* ---- home ---- */
+async function kaHome(){if(!P)return;kaStopAudio();clearInterval(kaTimer);KZS=null;await kaPrep();const k=kaSt();const tq=kaToday(),gp=Math.min(100,Math.round(tq/k.goal*100));const dd=k.daily.d===dstr();const due=kaDue().length;
+  const lp=kaListenPool().length;
+  const off={listen:!lp,match:!KA_WBW};const why={listen:S.reciter?"needs reciter audio":"choose a reciter",match:"needs word-by-word pack"};
+  kaShow(`<div class="katop"><div class="kav">${k.av}</div><div class="kan"><b>${esc(P.name)}</b><small>Today ${tq} / ${k.goal} questions</small><div class="kagoal"><i style="width:${gp}%"></i></div></div><div class="kst">⭐ ${kaStars()}<small>stars</small></div><div class="kst">🔥 ${kaStreakNow()}<small>days</small></div></div>
+  <button class="kadaily ${dd?"done":""}" id="kaDailyB"><b>${dd?"✓ Today's challenge done":"📅 Today's challenge"}</b><small>${dd?`${k.daily.score} / 5 · play again any time`:"5 questions · keep your 🔥 streak going"}</small></button>
+  ${due?`<button class="kadaily" id="kaRevB" style="background:linear-gradient(135deg,#d9572f,#b23a48)"><b>🔁 Review · ${due}</b><small>Questions you missed — try them again</small></button>`:""}
+  <div class="karng">${[["amma","Juz Amma"],["read","Surahs I've read"],["all","Whole Quran"]].map(([id,n])=>`<button data-rng="${id}" class="${k.range===id?"on":""}">${n}</button>`).join("")}</div>
+  <div class="kagrid">${KA_GAMES.map(([id,em,n,d])=>`<button class="kag ${off[id]?"off":""}" data-game="${id}"><i>${em}</i><b>${n}</b><small>${off[id]?why[id]:d}</small></button>`).join("")}
+  <button class="kag" data-game="speed"><i>⏱</i><b>Speed round</b><small>60 seconds · best ${k.sb}</small></button><button class="kag" data-game="map"><i>🗺</i><b>Juz Amma map</b><small>${KA_MAP.filter(c=>k.lvl[c]).length}/${KA_MAP.length} levels</small></button></div>
+  <div class="karow"><button data-kx="fam"><i>🏆</i>Family</button><button data-kx="cert"><i>🏅</i>Certificates</button><button data-kx="shop"><i>🛍</i>Star shop</button><button data-kx="par"><i>👪</i>Parents</button></div>`);
+  $("#kaDailyB").onclick=kaDaily;if(due)$("#kaRevB").onclick=kaReview;
+  $("#sheet").onclick=e=>{const b=e.target.closest("[data-game],[data-kx],[data-rng]");if(!b)return;const d=b.dataset;
+    if(d.rng){k.range=d.rng;kaSave();kaHome();return}
+    if(d.game==="speed")return kaSpeed();if(d.game==="map")return kaMapView();if(d.game)return kaPlayGame(d.game);
+    ({fam:kaFamily,cert:kaCertList,shop:kaShop,par:kaParents})[d.kx]()}}
+function kaOpen(){if($("#sheet").classList.contains("hidden"))openSheet('<div class="note">Loading…</div>');kaHome()}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-ka]");if(!b)return;e.preventDefault();e.stopPropagation();kaOpen()},true);
+function kaCardHtml(){const k=kaSt();const dd=k.daily.d===dstr();return `<button class="kacard" data-ka="1"><span class="kci">🎮</span><span><b>Play & Learn</b><small>${dd?"✓ Today's challenge done":"📅 Today's challenge is ready"} · 🔥 ${kaStreakNow()} · ⭐ ${kaStars()} game stars${kaDue().length?" · 🔁 "+kaDue().length:""}</small></span></button>`}
+{const _kc=kidsCard;kidsCard=function(){return kaCardHtml()+_kc()}}
+{const _rl=renderLearnTab;renderLearnTab=function(){_rl();try{const E=$("#hLearn");const g=E&&E.querySelector(".lgh");if(g)g.insertAdjacentHTML("afterend",kaCardHtml())}catch(e){}}}
+{const _qh=quizHome;quizHome=function(){_qh();try{$("#sheet h2").insertAdjacentHTML("afterend",`<button class="btn" data-ka="1">🎮 More games · daily challenge · map</button>`)}catch(e){}}}
+
+Object.assign(TA_MAP,{"Play & Learn":"விளையாடி கற்போம்","Listen & find":"கேட்டு கண்டுபிடி","Hear an ayah, find its surah":"ஆயத்தை கேட்டு சூராவை கண்டுபிடி","Build the ayah":"ஆயத்தை அடுக்கு","Tap the words in order":"வார்த்தைகளை வரிசையாக தொடு",
+ "Missing word":"விடுபட்ட வார்த்தை","Which word fits?":"எந்த வார்த்தை பொருந்தும்?","Match meanings":"அர்த்தம் சேர்","Word ↔ meaning":"வார்த்தை ↔ அர்த்தம்","Letter hunt":"எழுத்து வேட்டை","Find every letter":"எல்லா எழுத்தையும் கண்டுபிடி",
+ "Which surah?":"எந்த சூரா?","Read and choose":"படித்து தேர்ந்தெடு","Speed round":"வேக சுற்று","Juz Amma map":"ஜுஸ் அம்ம வரைபடம்","Family":"குடும்பம்","Certificates":"சான்றிதழ்கள்","Star shop":"நட்சத்திர கடை","Parents":"பெற்றோர்",
+ "📅 Today's challenge":"📅 இன்றைய சவால்","✓ Today's challenge done":"✓ இன்றைய சவால் முடிந்தது","5 questions · keep your 🔥 streak going":"5 கேள்விகள் · 🔥 தொடர்ச்சியை காப்பாற்று","Juz Amma":"ஜுஸ் அம்ம","Surahs I've read":"நான் ஓதிய சூராக்கள்","Whole Quran":"முழு குர்ஆன்",
+ "Which surah is this ayah from?":"இந்த ஆயத் எந்த சூராவில் உள்ளது?","Which surah is the reciter reading?":"காரி எந்த சூராவை ஓதுகிறார்?","Tap a word, then its meaning":"ஒரு வார்த்தையை தொடு, பிறகு அதன் அர்த்தத்தை","Next →":"அடுத்தது →","See result":"முடிவு பார்",
+ "🔄 Play again":"🔄 மீண்டும் விளையாடு","🏠 Games home":"🏠 விளையாட்டு முகப்பு","❌ Not quite":"❌ சரியில்லை","It will come again in your review 🔁":"இது மீண்டும் Review-ல் வரும் 🔁","MashaAllah! Perfect!":"மாஷா அல்லாஹ்! முழு மதிப்பெண்!",
+ "Great job — keep going!":"சூப்பர் — தொடர்ந்து செய்!","Good try! Practice makes perfect.":"நல்ல முயற்சி! பயிற்சி செய்தால் சரியாகும்.","Keep reading and try again 🌱":"ஓதிக்கொண்டே மீண்டும் முயற்சி செய் 🌱",
+ "Come back tomorrow for a new challenge.":"நாளை புதிய சவாலுக்கு வா.","🏆 Family this week":"🏆 இந்த வாரம் குடும்பம்","🏅 My certificates":"🏅 என் சான்றிதழ்கள்","🛍 Star shop":"🛍 நட்சத்திர கடை","Avatars":"அவதார்கள்","App colours":"ஆப் நிறங்கள்",
+ "↗ Share certificate":"↗ சான்றிதழை பகிர்","↗ Share family report":"↗ குடும்ப அறிக்கையை பகிர்","Daily goal (questions)":"தினசரி இலக்கு (கேள்விகள்)","Last 7 days":"கடந்த 7 நாட்கள்","Needs practice":"பயிற்சி தேவை","Sound":"ஒலி","🗺 Juz Amma journey":"🗺 ஜுஸ் அம்ம பயணம்",
+ "🎮 More games · daily challenge · map":"🎮 மேலும் விளையாட்டுகள் · தினசரி சவால் · வரைபடம்","stars":"நட்சத்திரங்கள்","days":"நாட்கள்","Not enough answers yet.":"இன்னும் போதுமான பதில்கள் இல்லை."});
+TA_RULES.push([/^Today (\d+) \/ (\d+) questions$/,"இன்று $1 / $2 கேள்விகள்"],[/^60 seconds · best (\d+)$/,"60 வினாடி · சிறந்தது $1"],[/^(\d+)\/(\d+) levels$/,"$1/$2 நிலைகள்"],[/^(\d+) \/ 5 · play again any time$/,"$1 / 5 · எப்போது வேண்டுமானாலும் மீண்டும் விளையாடலாம்"]);
+
 </script>
 </body>
 </html>
