@@ -5151,7 +5151,9 @@ async function mpLoad0(my){if(MIN!==my)return;const s=my.q[my.qi];
   await MPA.play().catch(e=>toast("Could not play: "+(e.message||e)));mpUI();
 }
 function mpTick(){const my=MIN;if(!my||MPA.paused||my.wait)return;const s=my.q[my.qi];const t=MPA.currentTime*1000;const V=my.tm;if(!V)return;
-  let ai=my.ai;const z=V[ai-1];
+  let ai=my.ai;let z=V[ai-1];
+  // v19.6: audio and highlight out of step (e.g. after a long pause) → move the highlight to the ayah that is really playing
+  if(z&&(t<z[0]-1500||t>z[1]+1500)){for(let k=s.a;k<=s.b;k++){const y=V[k-1];if(y&&t>=y[0]&&t<y[1]){if(k!==ai){my.ai=ai=k;z=y;mpText();mpUI()}break}}}
   if(z&&t>=z[1]-60){ // end of this ayah
     if(my.lr){my.wait=1;MPA.pause();const ms=(z[1]-z[0])/my.speed;$("#miLab").textContent="🗣 Your turn… "+s.ch+":"+ai;my.gapT=setTimeout(()=>{if(MIN!==my)return;my.wait=0;mpAfterAyah(my,ai)},ms);return}
     return mpAfterAyah(my,ai)}
@@ -5160,7 +5162,8 @@ function mpTick(){const my=MIN;if(!my||MPA.paused||my.wait)return;const s=my.q[m
 }
 function mpAfterAyah(my,ai){const s=my.q[my.qi];const V=my.tm;
   if((SLEEP.mode==="ayah"&&typeof SLEEP.idx==="string")||(SLEEP.mode==="item"&&ai>=s.b)){SLEEP={mode:null,at:0,idx:-1};sleepChip();MPA.pause();mpUI();toast("⏾ Sleep timer — stopped");return}
-  if(ai<s.b){my.ai=ai+1;mpText();MPA.currentTime=V[ai][0]/1000;MPA.play().catch(()=>{});mpUI();return}
+  // v19.6: the next ayah follows straight on in the same file — just move the highlight, no seek (a seek here made a small jerk at every ayah start). Seek only when the next ayah is really elsewhere in the file.
+  if(ai<s.b){my.ai=ai+1;mpText();const nx=V[ai][0]/1000;if(Math.abs(MPA.currentTime-nx)>0.6){MPA.currentTime=nx;MPA.play().catch(()=>{})}mpUI();return}
   if(my.onItem)try{my.onItem(my.qi)}catch(e){}
   // end of this item: repeat?
   if(my.rep===-1||my.repLeft>1){if(my.rep!==-1)my.repLeft--;my.ai=s.a;mpText();my.gapping=1;MPA.pause();my.gapT=setTimeout(()=>{my.gapping=0;if(MIN!==my)return;MPA.currentTime=V[s.a-1][0]/1000;MPA.play().catch(()=>{});mpUI()},my.rep===1?0:800);return}
@@ -5258,7 +5261,12 @@ let kaT=0,rdBusy=0;
 function kaSync(){const want=S.bgPlay!==false&&((adaId!=null&&(!ADA.paused||(!!adaQ&&!adaHold)))||(!!MIN&&(!MPA.paused||mpBusy(MIN)))||(!MIN&&(!au.paused||!!gapT||!!rdBusy)));
   if(want&&KAA.paused)KAA.play().catch(()=>{});else if(!want&&!KAA.paused)KAA.pause()}
 function mpUserToggle(){if(bismRun){bismStop();return}const m=MIN;if(!m)return;
-  if(MPA.paused&&!mpBusy(m)){clearTimeout(m.gapT);MPA.play().catch(()=>{});return}
+  if(MPA.paused&&!mpBusy(m)){clearTimeout(m.gapT);
+    // v19.6: resume after a long pause — the phone may have dropped the audio or moved its place; start again at the ayah on screen
+    const s=m.q[m.qi],ai=m.ai||s.a,z=m.tm&&m.tm[ai-1];
+    if(MPA.error||MPA.readyState===0||!MPA.src){m.srcCh=null;m.resumeAi=ai;mpLoad();return}
+    if(z){const t=MPA.currentTime*1000;if((t<z[0]-1500&&ai>s.a)||t>z[1]+1500)try{MPA.currentTime=z[0]/1000}catch(e){}}
+    MPA.play().catch(()=>{m.srcCh=null;m.resumeAi=ai;mpLoad()});return}
   clearTimeout(m.gapT);if(m.gapping||m.wait){m.gapping=0;m.wait=0}if(m.loading)m.hold=1;MPA.pause();msnState("paused",true);kaSync()}
 MPA.addEventListener("play",kaSync);au.addEventListener("play",kaSync);au.addEventListener("pause",()=>{clearTimeout(kaT);kaT=setTimeout(kaSync,400)});
 MPA.addEventListener("pause",()=>{clearTimeout(kaT);kaT=setTimeout(kaSync,400)});
