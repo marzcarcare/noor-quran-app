@@ -361,7 +361,7 @@ jobs:
           import java.util.Locale;
 
           // Prayer widget: the current prayer with the time left to pray it (until the next time),
-          // or between sunrise and Dhuhr the next prayer with a countdown. Small Hijri date on top.
+          // or between sunrise and Dhuhr the next prayer with a countdown. Small date + Hijri date on top.
           public class NoorPrayerWidget extends AppWidgetProvider {
               private static final int FLAG_IMMUTABLE = 67108864;
 
@@ -398,7 +398,10 @@ jobs:
                           for (int i = 0; i < days.length() && next == null; i++) {
                               JSONObject day = days.optJSONObject(i);
                               if (day == null) continue;
-                              if (today.equals(day.optString("d"))) hj = day.optString("hj", "");
+                              if (today.equals(day.optString("d"))) {
+                                  String en = day.optString("en", ""), h = day.optString("hj", "");
+                                  hj = en.length() > 0 && h.length() > 0 ? en + "  ·  " + h : en + h;
+                              }
                               JSONArray t = day.optJSONArray("times");
                               if (t == null) continue;
                               for (int k = 0; k < t.length(); k++) {
@@ -507,11 +510,12 @@ jobs:
               <TextView android:id="@+id/p_msg" android:layout_width="match_parent" android:layout_height="wrap_content"
                   android:textColor="#F3EAD8" android:textSize="14sp" android:gravity="center" android:visibility="gone"
                   android:text="Open Noor Quran to set prayer times"/>
-              <LinearLayout android:id="@+id/p_body" android:layout_width="match_parent" android:layout_height="wrap_content"
+              <LinearLayout android:id="@+id/p_body" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+              <TextView android:id="@+id/p_hj" android:layout_width="match_parent" android:layout_height="wrap_content"
+                  android:textColor="#B8954A" android:textSize="11sp" android:maxLines="1" android:ellipsize="end"/>
+              <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                   android:orientation="horizontal" android:gravity="center_vertical">
                   <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
-                      <TextView android:id="@+id/p_hj" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                          android:textColor="#B8954A" android:textSize="11sp" android:maxLines="1"/>
                       <TextView android:id="@+id/p_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
                           android:textColor="#F3EAD8" android:textSize="20sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
                       <TextView android:id="@+id/p_sub" android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -524,6 +528,7 @@ jobs:
                       <TextView android:id="@+id/p_left" android:layout_width="wrap_content" android:layout_height="wrap_content"
                           android:textColor="#8C8577" android:textSize="11.5sp" android:maxLines="1"/>
                   </LinearLayout>
+              </LinearLayout>
               </LinearLayout>
           </LinearLayout>
           NQEOF
