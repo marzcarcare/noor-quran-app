@@ -2745,7 +2745,7 @@ const CITIES=[["Karaikal",10.9254,79.838],["Nagapattinam",10.7672,79.8449],["Pud
  ["Doha",25.2854,51.531],["Kuwait City",29.3759,47.9774],["Muscat",23.588,58.3829],["Riyadh",24.7136,46.6753],["Jeddah",21.4858,39.1925],["Makkah",21.3891,39.8579],["Madinah",24.5247,39.5692],["London",51.5074,-0.1278]];
 const METHODS=[["Karachi","Karachi (India / Pakistan)"],["MuslimWorldLeague","Muslim World League"],["UmmAlQura","Umm al-Qura (Makkah)"],["Egyptian","Egyptian"],["Dubai","Dubai"],["Qatar","Qatar"],["Kuwait","Kuwait"],["Singapore","Singapore / Malaysia"],["NorthAmerica","ISNA (North America)"],["MoonsightingCommittee","Moonsighting Committee"]];
 const PRAYERS=[["fajr","Fajr"],["sunrise","Sunrise"],["dhuhr","Dhuhr"],["asr","Asr"],["maghrib","Maghrib"],["isha","Isha"]];
-function prSet(){return Object.assign({city:"Karaikal",lat:10.9254,lng:79.838,method:"Karachi",madhab:"Shafi",adj:{},notify:{fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true},adhkarAfter:10,adhkarOn:true,on:false},load("nq7_prayer")||{})}
+function prSet(){return Object.assign({city:"Karaikal",lat:10.9254,lng:79.838,method:"Karachi",madhab:"Shafi",adj:{},notify:{fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true},adhkarAfter:10,adhkarOn:true,before:10,on:false},load("nq7_prayer")||{})}
 function savePr(p){save("nq7_prayer",p)}
 function prTimes(date,p){
   p=p||prSet();if(!window.adhan)return null;
@@ -2794,6 +2794,7 @@ function prayerSettings(first){
   <h3>Asr</h3><select id="pMad">${opts([["Shafi","Standard (Shafi'i, Maliki, Hanbali)"],["Hanafi","Hanafi (later Asr)"]],p.madhab)}</select>
   <h3>Adjust minutes (to match your masjid)</h3><div class="adjg">${PRAYERS.map(([k,nm])=>`<label>${nm}<input type="number" class="pAdj" data-k="${k}" value="${p.adj[k]||0}"></label>`).join("")}</div>
   <h3>Notifications</h3>${PRAYERS.filter(x=>x[0]!=="sunrise").map(([k,nm])=>`<label class="opt"><input type="checkbox" class="pNot" data-k="${k}" ${p.notify[k]?"checked":""}><span>${nm} time</span></label>`).join("")}
+  <div class="fld" style="margin:4px 0"><label>Remind me before each prayer</label><select id="pBef">${opts([[0,"Off"],[5,"5 minutes before"],[10,"10 minutes before"],[15,"15 minutes before"],[20,"20 minutes before"],[30,"30 minutes before"]],p.before??10)}</select></div>
   <label class="opt"><input type="checkbox" id="pAdhan" ${HAS_ADHAN&&p.adhan!==false?"checked":""} ${HAS_ADHAN?"":"disabled"}><span>🔊 Play the adhan at prayer time<small>${HAS_ADHAN?(HAS_FAJR?"Separate Fajr adhan included.":"Same adhan for all prayers."):"To enable: upload adhan.mp3 (and optional adhan_fajr.mp3) to your GitHub repo and rebuild."}</small></span></label>
   <label class="opt"><input type="checkbox" id="pAk" ${p.adhkarOn?"checked":""}><span>Remind me to read the after-prayer adhkar<small>A notification some minutes after each prayer opens its adhkar list</small></span></label>
   <div class="fld" style="margin:4px 0"><label>Minutes after prayer time</label><select id="pAkMin">${opts([[5,"5"],[10,"10"],[15,"15"],[20,"20"],[30,"30"]],p.adhkarAfter)}</select></div>
@@ -2802,10 +2803,10 @@ function prayerSettings(first){
   $("#pGps").onclick=async()=>{try{const pos=await getPos();$("#pLat").value=pos.lat.toFixed(4);$("#pLng").value=pos.lng.toFixed(4);$("#pCity").value="__custom";$("#pName").value="My location";toast("📍 Location found")}catch(e){toast("Could not get location — pick a city instead")}};
   $("#pSave").onclick=async()=>{
     const lat=parseFloat($("#pLat").value),lng=parseFloat($("#pLng").value);if(!(Math.abs(lat)<=90&&Math.abs(lng)<=180))return toast("Invalid coordinates");
-    const np=Object.assign(p,{on:true,lat,lng,city:$("#pName").value.trim()||"My location",method:$("#pMeth").value,madhab:$("#pMad").value,adhkarOn:$("#pAk").checked,adhan:$("#pAdhan").checked,adhkarAfter:+$("#pAkMin").value,adj:{},notify:{}});
+    const np=Object.assign(p,{on:true,lat,lng,city:$("#pName").value.trim()||"My location",method:$("#pMeth").value,madhab:$("#pMad").value,adhkarOn:$("#pAk").checked,adhan:$("#pAdhan").checked,adhkarAfter:+$("#pAkMin").value,before:+$("#pBef").value,adj:{},notify:{}});
     document.querySelectorAll(".pAdj").forEach(i=>{const v=+i.value||0;if(v)np.adj[i.dataset.k]=v});
     document.querySelectorAll(".pNot").forEach(i=>np.notify[i.dataset.k]=i.checked);
-    savePr(np);closeSheet();await scheduleAll(true);
+    savePr(np);closeSheet();await scheduleAll(true);widgetUpdate(true);
     setTimeout(()=>{if(first)openPrayer();else if(isShown("prayer"))renderPrayer();if(isShown("home"))renderHome()},80);
   };
 }
@@ -2819,6 +2820,8 @@ function prayerNotifs(){
   for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()+i);const t=prTimes(d,p);
     for(const [k,nm] of PRAYERS){if(k==="sunrise")continue;const at=t[k];
       if(p.notify[k]&&at>new Date())out.push({id:hashId("pr"+k+i+dstr(d)),title:`🕌 ${nm} · ${hm(at)}`,body:`It is time for ${nm} prayer — ${p.city}`,schedule:{at,allowWhileIdle:true},extra:{adhkar:k},...(HAS_ADHAN&&p.adhan!==false?{channelId:(k==="fajr"&&HAS_FAJR)?"adhan_fajr":"adhan"}:{})});
+      const bf=+(p.before??10);const at0=new Date(at.getTime()-bf*60000);
+      if(bf>0&&at0>new Date())out.push({id:hashId("pb"+k+i+dstr(d)),title:taStr(`🕌 ${nm} in ${bf} minutes · ${hm(at)}`).replace(nm,taStr(nm)),body:taStr(`Get ready for prayer — ${p.city}`),schedule:{at:at0,allowWhileIdle:true},extra:{adhkar:k}});
       const at2=new Date(at.getTime()+p.adhkarAfter*60000);
       if(p.adhkarOn&&at2>new Date())out.push({id:hashId("ak"+k+i+dstr(d)),title:`📿 After ${nm} — adhkar`,body:"Tap to read the adhkar and Quran for after "+nm,schedule:{at:at2,allowWhileIdle:true},extra:{adhkar:k}});
     }}
@@ -3197,7 +3200,7 @@ function islamicSheet(){
   <label class="opt"><input type="checkbox" id="hjM" ${set.monthu?"checked":""}><span>Include Monday &amp; Thursday fasts</span></label>
   <button class="btn" id="hjS">Save</button>
   <h3>Coming up</h3>${list.map(e=>`<div class="opt"><span><b>${esc(e.t)}</b><small>${e.date.toLocaleDateString([], {weekday:"short",day:"numeric",month:"short"})} · ${esc(e.h.txt)}</small></span></div>`).join("")||"<div class='msg'>—</div>"}`);
-  $("#hjS").onclick=async()=>{const p=prSet();p.hijriAdj=+$("#hjA").value;p.events=$("#hjE").checked;p.beed=$("#hjB").checked;p.monthu=$("#hjM").checked;savePr(p);closeSheet();await scheduleAll(true);if(isShown("home"))renderHome();if(isShown("prayer"))renderPrayer()};
+  $("#hjS").onclick=async()=>{const p=prSet();p.hijriAdj=+$("#hjA").value;p.events=$("#hjE").checked;p.beed=$("#hjB").checked;p.monthu=$("#hjM").checked;savePr(p);closeSheet();await scheduleAll(true);widgetUpdate(true);if(isShown("home"))renderHome();if(isShown("prayer"))renderPrayer()};
 }
 function specialCards(){
   let h="";const now=new Date();const hj=hijri(now);const t=prSet().on?prTimes(now):null;
@@ -3541,6 +3544,12 @@ function trNode(n){
   for(const a of ["placeholder","aria-label","title"]){const v=n.getAttribute&&n.getAttribute(a);const tv=v&&TA_MAP[v.trim()];if(tv&&tv!==v)n.setAttribute(a,tv)}
   for(const c of n.childNodes)trNode(c);
 }
+// plain-string translate (for notifications and the home screen widget, which are not part of the page)
+function taStr(t){if(UI_LANG()!=="ta"||!t)return t;const v=TA_MAP[t];if(v)return v;for(const [re,rep] of TA_RULES)if(re.test(t))return t.replace(re,rep);return t}
+Object.assign(TA_MAP,{"Remind me before each prayer":"ஒவ்வொரு தொழுகைக்கும் முன் நினைவூட்டு","5 minutes before":"5 நிமிடம் முன்","10 minutes before":"10 நிமிடம் முன்",
+ "15 minutes before":"15 நிமிடம் முன்","20 minutes before":"20 நிமிடம் முன்","30 minutes before":"30 நிமிடம் முன்",
+ "Set your prayer location in Noor Quran":"Noor Quran-ல் தொழுகை இடத்தை அமைக்கவும்"});
+TA_RULES.push([/^🕌 (\w+) in (\d+) minutes · (.+)$/,"🕌 $1 — இன்னும் $2 நிமிடம் · $3"],[/^Get ready for prayer — (.+)$/,"தொழுகைக்குத் தயாராகுங்கள் — $1"]);
 let trObs=null;
 function applyUiLang(){
   document.documentElement.lang=UI_LANG()==="ta"?"ta":"en";
@@ -4739,6 +4748,11 @@ async function widgetUpdate(force){
     const data={city:p.on?p.city:"",cont:c?`▶ ${c.n} · Ayah ${L.ayah}`:"▶ Open Noor Quran",plan,stat:`🔥 ${st} day streak · ${d.n} ayahs today`,times};
     const r=ramInfo&&ramInfo();if(r&&r.on&&p.on){const t=prTimes(new Date(),p);const tm=new Date();tm.setDate(tm.getDate()+1);const t2=prTimes(tm,p);
       data.ram={day:String(r.day),iftar:t.maghrib.getTime(),suhoor:(Date.now()<t.fajr.getTime()?t.fajr:t2.fajr).getTime()}}
+    // prayer widget: current prayer + time left (or next prayer), Hijri date; yesterday..+6 days so it keeps working without opening the app
+    if(p.on){const ta=UI_LANG()==="ta",pd=[];for(let i=-1;i<7;i++){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+i);const t=prTimes(d,p);if(!t)continue;const h=hijri(d);
+        pd.push({d:dstr(d),hj:h?h.txt:"",times:PRAYERS.map(([k,nm])=>({k,n:taStr(nm),h:hm(t[k]),t:t[k].getTime()}))})}
+      data.pt={city:p.city,days:pd,lbl:ta?{now:"நேரம்",next:"அடுத்து:",left:"தொழ மீதி நேரம்",lin:"இன்னும்"}:{now:"time",next:"Next:",left:"Time left to pray",lin:"in"}}}
+    else data.pt={msg:taStr("Set your prayer location in Noor Quran")};
     await FSP.writeFile({path:"widget.json",data:JSON.stringify(data),directory:"DATA",encoding:"utf8"});
     const W=CAP?.Plugins?.NoorWidget;if(W)await W.update();
   }catch(e){logErr("widget: "+(e.message||e))}
