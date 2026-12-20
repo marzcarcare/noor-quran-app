@@ -271,6 +271,7 @@ jobs:
                       AppWidgetManager m = AppWidgetManager.getInstance(c);
                       int[] ids = m.getAppWidgetIds(new ComponentName(c, NoorWidget.class));
                       if (ids != null && ids.length > 0) NoorWidget.updateAll(c, m, ids);
+                      NoorPrayerWidget.refresh(c);
                       call.resolve();
                   } catch (Exception e) {
                       call.reject(e.getMessage());
@@ -336,6 +337,218 @@ jobs:
               <corners android:radius="22dp"/>
           </shape>
           NQEOF
+          cat > android/app/src/main/java/com/marzcarcare/noorquran/NoorPrayerWidget.java <<'NQEOF'
+          package com.marzcarcare.noorquran;
+
+          import android.app.AlarmManager;
+          import android.app.PendingIntent;
+          import android.appwidget.AppWidgetManager;
+          import android.appwidget.AppWidgetProvider;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.os.Build;
+          import android.os.SystemClock;
+          import android.view.View;
+          import android.widget.RemoteViews;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+          import java.io.File;
+          import java.io.FileInputStream;
+          import java.text.SimpleDateFormat;
+          import java.util.Calendar;
+          import java.util.Date;
+          import java.util.Locale;
+
+          // Prayer widget: the current prayer with the time left to pray it (until the next time),
+          // or between sunrise and Dhuhr the next prayer with a countdown. Small Hijri date on top.
+          public class NoorPrayerWidget extends AppWidgetProvider {
+              private static final int FLAG_IMMUTABLE = 67108864;
+
+              @Override
+              public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
+                  updateAll(context, manager, ids);
+              }
+
+              public static void refresh(Context c) {
+                  AppWidgetManager m = AppWidgetManager.getInstance(c);
+                  int[] ids = m.getAppWidgetIds(new ComponentName(c, NoorPrayerWidget.class));
+                  if (ids != null && ids.length > 0) updateAll(c, m, ids);
+              }
+
+              public static void updateAll(Context context, AppWidgetManager manager, int[] ids) {
+                  long now = System.currentTimeMillis();
+                  JSONObject pt = null;
+                  try { JSONObject d = readData(context); if (d != null) pt = d.optJSONObject("pt"); } catch (Exception e) { pt = null; }
+
+                  String msg = "Open Noor Quran to set prayer times";
+                  String hj = "", title = "", sub = "", left = "";
+                  long endAt = 0;
+                  if (pt != null) {
+                      msg = pt.optString("msg", msg);
+                      JSONObject lbl = pt.optJSONObject("lbl");
+                      String lNow = lbl == null ? "time" : lbl.optString("now", "time");
+                      String lNext = lbl == null ? "Next:" : lbl.optString("next", "Next:");
+                      String lLeft = lbl == null ? "Time left to pray" : lbl.optString("left", "Time left to pray");
+                      String lIn = lbl == null ? "in" : lbl.optString("lin", "in");
+                      JSONArray days = pt.optJSONArray("days");
+                      String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(now));
+                      JSONObject cur = null, next = null;
+                      if (days != null) {
+                          for (int i = 0; i < days.length() && next == null; i++) {
+                              JSONObject day = days.optJSONObject(i);
+                              if (day == null) continue;
+                              if (today.equals(day.optString("d"))) hj = day.optString("hj", "");
+                              JSONArray t = day.optJSONArray("times");
+                              if (t == null) continue;
+                              for (int k = 0; k < t.length(); k++) {
+                                  JSONObject x = t.optJSONObject(k);
+                                  if (x == null) continue;
+                                  if (x.optLong("t", 0) <= now) cur = x;
+                                  else { next = x; break; }
+                              }
+                          }
+                      }
+                      if (next != null) {
+                          endAt = next.optLong("t", 0);
+                          if (cur != null && !"sunrise".equals(cur.optString("k"))) {
+                              // inside a prayer's time: count down until the next time begins
+                              title = cur.optString("n") + " " + lNow;
+                              sub = lNext + " " + next.optString("n") + " " + next.optString("h");
+                              left = lLeft;
+                          } else {
+                              // after sunrise (no prayer due): count down to the next prayer
+                              title = lNext + " " + next.optString("n");
+                              sub = next.optString("h");
+                              left = lIn;
+                          }
+                      }
+                  }
+
+                  for (int id : ids) {
+                      RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.noor_prayer_widget);
+                      if (endAt > 0) {
+                          v.setViewVisibility(R.id.p_msg, View.GONE);
+                          v.setViewVisibility(R.id.p_body, View.VISIBLE);
+                          v.setTextViewText(R.id.p_hj, hj);
+                          v.setViewVisibility(R.id.p_hj, hj.length() > 0 ? View.VISIBLE : View.GONE);
+                          v.setTextViewText(R.id.p_title, title);
+                          v.setTextViewText(R.id.p_sub, sub);
+                          v.setTextViewText(R.id.p_left, left);
+                          if (Build.VERSION.SDK_INT >= 24) {
+                              v.setChronometer(R.id.p_cd, SystemClock.elapsedRealtime() + (endAt - now), null, true);
+                              v.setChronometerCountDown(R.id.p_cd, true);
+                              v.setViewVisibility(R.id.p_cd, View.VISIBLE);
+                          } else {
+                              v.setViewVisibility(R.id.p_cd, View.GONE);
+                          }
+                      } else {
+                          v.setViewVisibility(R.id.p_body, View.GONE);
+                          v.setViewVisibility(R.id.p_msg, View.VISIBLE);
+                          v.setTextViewText(R.id.p_msg, msg);
+                      }
+                      Intent open = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+                      if (open != null) {
+                          open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                          PendingIntent pi = PendingIntent.getActivity(context, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | FLAG_IMMUTABLE);
+                          v.setOnClickPendingIntent(R.id.p_root, pi);
+                      }
+                      manager.updateAppWidget(id, v);
+                  }
+                  scheduleNext(context, endAt);
+              }
+
+              // refresh when the countdown ends, or at midnight (new Hijri date) if that comes first
+              private static void scheduleNext(Context context, long at) {
+                  try {
+                      AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                      if (am == null) return;
+                      Calendar c = Calendar.getInstance();
+                      c.add(Calendar.DAY_OF_MONTH, 1);
+                      c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 5); c.set(Calendar.MILLISECOND, 0);
+                      long midnight = c.getTimeInMillis();
+                      long when = at > 0 ? Math.min(at + 2000, midnight) : System.currentTimeMillis() + 30 * 60000;
+                      Intent i = new Intent(context, NoorPrayerWidget.class);
+                      i.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
+                      int[] ids = AppWidgetManager.getInstance(context).getAppWidgetIds(new ComponentName(context, NoorPrayerWidget.class));
+                      i.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
+                      PendingIntent pi = PendingIntent.getBroadcast(context, 8, i, PendingIntent.FLAG_UPDATE_CURRENT | FLAG_IMMUTABLE);
+                      if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(AlarmManager.RTC, when, pi);
+                      else am.set(AlarmManager.RTC, when, pi);
+                  } catch (Exception e) { /* ignore */ }
+              }
+
+              private static JSONObject readData(Context context) {
+                  try {
+                      File f = new File(context.getFilesDir(), "widget.json");
+                      if (!f.exists()) return null;
+                      FileInputStream in = new FileInputStream(f);
+                      byte[] buf = new byte[(int) f.length()];
+                      int n = 0;
+                      while (n < buf.length) { int r = in.read(buf, n, buf.length - n); if (r < 0) break; n += r; }
+                      in.close();
+                      return new JSONObject(new String(buf, 0, n, "UTF-8"));
+                  } catch (Exception e) {
+                      return null;
+                  }
+              }
+          }
+          NQEOF
+          cat > android/app/src/main/res/layout/noor_prayer_widget.xml <<'NQEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/p_root"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:gravity="center_vertical"
+              android:paddingLeft="16dp" android:paddingRight="16dp" android:paddingTop="8dp" android:paddingBottom="8dp"
+              android:background="@drawable/prayer_widget_bg">
+              <TextView android:id="@+id/p_msg" android:layout_width="match_parent" android:layout_height="wrap_content"
+                  android:textColor="#F3EAD8" android:textSize="14sp" android:gravity="center" android:visibility="gone"
+                  android:text="Open Noor Quran to set prayer times"/>
+              <LinearLayout android:id="@+id/p_body" android:layout_width="match_parent" android:layout_height="wrap_content"
+                  android:orientation="horizontal" android:gravity="center_vertical">
+                  <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+                      <TextView android:id="@+id/p_hj" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                          android:textColor="#B8954A" android:textSize="11sp" android:maxLines="1"/>
+                      <TextView android:id="@+id/p_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                          android:textColor="#F3EAD8" android:textSize="20sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
+                      <TextView android:id="@+id/p_sub" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                          android:textColor="#E3B65C" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"/>
+                  </LinearLayout>
+                  <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical"
+                      android:gravity="right" android:layout_marginLeft="8dp">
+                      <Chronometer android:id="@+id/p_cd" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                          android:textColor="#E3B65C" android:textSize="24sp" android:textStyle="bold"/>
+                      <TextView android:id="@+id/p_left" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                          android:textColor="#8C8577" android:textSize="11.5sp" android:maxLines="1"/>
+                  </LinearLayout>
+              </LinearLayout>
+          </LinearLayout>
+          NQEOF
+          cat > android/app/src/main/res/xml/noor_prayer_widget_info.xml <<'NQEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+              android:minWidth="250dp"
+              android:minHeight="60dp"
+              android:minResizeWidth="180dp"
+              android:minResizeHeight="50dp"
+              android:targetCellWidth="4"
+              android:targetCellHeight="1"
+              android:updatePeriodMillis="1800000"
+              android:initialLayout="@layout/noor_prayer_widget"
+              android:resizeMode="horizontal|vertical"
+              android:widgetCategory="home_screen"/>
+          NQEOF
+          cat > android/app/src/main/res/drawable/prayer_widget_bg.xml <<'NQEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <solid android:color="#1C1A17"/>
+              <stroke android:width="1dp" android:color="#5A4A2A"/>
+              <corners android:radius="22dp"/>
+          </shape>
+          NQEOF
           python3 - <<'PYEOF'
           p='android/app/src/main/AndroidManifest.xml'
           s=open(p).read()
@@ -346,10 +559,18 @@ jobs:
           '''
           if 'NoorWidget' not in s:
               s=s.replace('</application>',rc+'    </application>',1)
+          rp='''        <receiver android:name=".NoorPrayerWidget" android:exported="false" android:label="Prayer times">
+                      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+                      <meta-data android:name="android.appwidget.provider" android:resource="@xml/noor_prayer_widget_info" />
+                  </receiver>
+          '''
+          if 'NoorPrayerWidget' not in s:
+              s=s.replace('</application>',rp+'    </application>',1)
           open(p,'w').write(s)
           print('widget receiver added')
           PYEOF
           grep -c NoorWidget android/app/src/main/AndroidManifest.xml
+          grep -c NoorPrayerWidget android/app/src/main/AndroidManifest.xml
 
       - name: Build APK
         working-directory: app/android
