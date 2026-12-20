@@ -4750,7 +4750,7 @@ async function widgetUpdate(force){
       data.ram={day:String(r.day),iftar:t.maghrib.getTime(),suhoor:(Date.now()<t.fajr.getTime()?t.fajr:t2.fajr).getTime()}}
     // prayer widget: current prayer + time left (or next prayer), Hijri date; yesterday..+6 days so it keeps working without opening the app
     if(p.on){const ta=UI_LANG()==="ta",pd=[];for(let i=-1;i<7;i++){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+i);const t=prTimes(d,p);if(!t)continue;const h=hijri(d);
-        pd.push({d:dstr(d),hj:h?h.txt:"",times:PRAYERS.map(([k,nm])=>({k,n:taStr(nm),h:hm(t[k]),t:t[k].getTime()}))})}
+        pd.push({d:dstr(d),hj:h?h.txt:"",en:d.toLocaleDateString(ta?"ta-IN":[], {weekday:"short",day:"numeric",month:"short"}),times:PRAYERS.map(([k,nm])=>({k,n:taStr(nm),h:hm(t[k]),t:t[k].getTime()}))})}
       data.pt={city:p.city,days:pd,lbl:ta?{now:"நேரம்",next:"அடுத்து:",left:"தொழ மீதி நேரம்",lin:"இன்னும்"}:{now:"time",next:"Next:",left:"Time left to pray",lin:"in"}}}
     else data.pt={msg:taStr("Set your prayer location in Noor Quran")};
     await FSP.writeFile({path:"widget.json",data:JSON.stringify(data),directory:"DATA",encoding:"utf8"});
