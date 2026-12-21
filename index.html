@@ -550,7 +550,7 @@ body.shOpen #mini,body.shOpen #mini *{visibility:hidden!important;pointer-events
 #rName{cursor:pointer;text-decoration:underline dotted #ffffff70;text-underline-offset:3px}#rName::after{content:" ▾"}
 /* V16.5 focus mode */
 .fctop,.fcnav,.fcexp{display:none}
-#fcPg{display:none}body.fr #fcPg{display:grid}body.fr #fcW,body.fr #fcM{display:none!important}body.fr .fctop .fct small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+#fcPg{display:none}body.fr #fcPg{display:grid}body.fr #fcW,body.fr #fcM,body.fr #fcRec{display:none!important}body.fr .fctop .fct small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .p2mode{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;flex:none}.p2mode button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;font-weight:700;padding:8px 11px;min-height:36px;cursor:pointer}.p2mode button.on{background:var(--green);color:#fff}
 .mpplan{display:none}body.fr .mpplan{display:block;padding:8px 14px 6px;border-bottom:1px solid var(--line)}
 .mppt{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);font-weight:600}.mppt b{color:var(--green2)}
@@ -922,7 +922,7 @@ details.sg>summary>svg.bi{width:34px;height:34px;padding:8px;border-radius:10px;
     <button class="ib" id="rSet" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h16"/><circle cx="18" cy="12" r="2"/></svg></button>
   </header>
   <div id="pbar" class="pbar hidden"></div>
-  <div id="fcTop" class="fctop"><button id="fcX" aria-label="Exit focus">✕</button><div class="fct"><b id="fcT"></b><small id="fcN"></small></div><button id="fcA" title="Text size">Aa</button><button id="fcPg" title="Mushaf page">📄</button><button id="fcTr" title="Meaning">அ</button><button id="fcW" title="Word by word">ᵂ</button><button id="fcM" title="Memorize">👁</button><button id="fcBgB" title="Background">🌓</button><div class="fcprog"><i id="fcPf"></i></div><div class="fcdots" id="fcDots"></div></div>
+  <div id="fcTop" class="fctop"><button id="fcX" aria-label="Exit focus">✕</button><div class="fct"><b id="fcT"></b><small id="fcN"></small></div><button id="fcA" title="Text size">Aa</button><button id="fcPg" title="Mushaf page">📄</button><button id="fcTr" title="Meaning">அ</button><button id="fcW" title="Word by word">ᵂ</button><button id="fcM" title="Memorize">👁</button><button id="fcRec" title="Record reel">🎬</button><button id="fcBgB" title="Background">🌓</button><div class="fcprog"><i id="fcPf"></i></div><div class="fcdots" id="fcDots"></div></div>
   <button class="fcnav l" id="fcNextB" aria-label="Next ayah">‹</button><button class="fcnav r" id="fcPrevB" aria-label="Previous ayah">›</button><div id="fcFlash" class="fcflash"></div>
   <div class="scroll" id="rScroll"><div id="fcSa" class="fcsa" dir="rtl" lang="ar"></div><div id="bism" class="bism"></div><div id="verses"></div><div style="height:30px"></div></div>
   <button id="tapNext" aria-label="Read, next ayah">✓ Next <small id="tapN"></small></button>
@@ -2661,8 +2661,7 @@ async function shareImage(key){
   openSheet(`<h2>🖼 Share as image · ${key}</h2><canvas id="imgC" class="imgprev"></canvas>
   ${stControls("img")}
   <h3>Meaning</h3><select id="imTr"><option value="">Arabic only</option>${trs.map(p=>`<option value="${p.id}" ${p.id===IMG.tr?"selected":""}>${esc((LANG_LABEL[p.lang]||p.lang)+" · "+(p.author||p.name))}</option>`).join("")}</select>
-  <button class="btn" id="imGo">↗ Share / Save image</button><button class="btn" id="imVid" style="background:var(--gold)">🎬 Make a reel video (with recitation)</button>`);
-  $("#imVid").onclick=()=>{closeSheet();setTimeout(()=>videoSheet(key),80)};
+  <button class="btn" id="imGo">↗ Share / Save image</button>`);
   let busy=false,again=false;const draw=async()=>{if(busy){again=true;return}busy=true;IMG.tr=$("#imTr").value||null;await drawCard($("#imgC"),key);busy=false;if(again){again=false;draw()}};
   $("#imTr").onchange=draw;stBind(draw,"img");await draw();
   $("#imGo").onclick=async()=>{const c=$("#imgC");const b64=c.toDataURL("image/png").split(",")[1];try{await Store.shareFile(`quran-${key.replace(":","-")}.png`,b64,"image/png")}catch(e){toast("Share failed")}};
@@ -3008,29 +3007,31 @@ async function surahAudioSheet(pid){
 
 /* ================= V7: REEL VIDEO ================= */
 const REC={on:false,stop:null};
+// v20.3: the reel is made from Focus mode only, in the Focus background — no Studio options
+function reelST(){return Object.assign({},ST_DEF,{bg:"fc-"+(S.fcBg||"normal"),frame:"none",glass:false,text:"auto",vsize:"story",script:ST.script,trScale:1,anim:false,endcard:true,show:{surah:1,num:1,reciter:1,brand:1}})}
 async function videoSheet(key,toAyah){
   if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){toast("Video recording is not supported on this phone");return}
   const [ch,v0]=key.split(":").map(Number);const vc=core.verses[ch].length;
   const trs=Object.values(installed).filter(p=>p.type==="translation");
   if(!S.reciter||!installed[S.reciter])return toast("Choose a reciter first");
+  const st=reelST();const trDef=(S.fcTr??1)===0?"":(S.tr[0]||"");
   openSheet(`<h2>🎬 Reel video · ${esc(chName(ch))}</h2><canvas id="vidC" class="imgprev" style="max-height:52vh;width:auto;display:block;margin:0 auto 6px"></canvas>
   <div class="row2"><div><h3>From ayah</h3><select id="vA">${Array.from({length:vc},(_,i)=>`<option value="${i+1}" ${i+1===v0?"selected":""}>${i+1}</option>`).join("")}</select></div>
-  <div><h3>To ayah</h3><select id="vB">${Array.from({length:vc},(_,i)=>`<option value="${i+1}" ${i+1===(toAyah?Math.min(vc,toAyah):Math.min(vc,v0+2))?"selected":""}>${i+1}</option>`).join("")}</select></div></div>
-  ${stControls("reel")}
-  <div class="row2"><div><h3>Meaning</h3><select id="vTr"><option value="">Arabic only</option>${trs.map(p=>`<option value="${p.id}" ${p.id===(IMG.tr||S.tr[0])?"selected":""}>${esc((LANG_LABEL[p.lang]||p.lang)+" · "+(p.author||p.name))}</option>`).join("")}</select></div></div>
-  <div class="note" style="margin:10px 0 0">The video is recorded in real time with the recitation and word highlighting — keep this screen open until it finishes.</div>
+  <div><h3>To ayah</h3><select id="vB">${Array.from({length:vc},(_,i)=>`<option value="${i+1}" ${i+1===Math.min(vc,toAyah||v0)?"selected":""}>${i+1}</option>`).join("")}</select></div></div>
+  <div class="row2"><div><h3>Meaning</h3><select id="vTr"><option value="">Arabic only</option>${trs.map(p=>`<option value="${p.id}" ${p.id===trDef?"selected":""}>${esc((LANG_LABEL[p.lang]||p.lang)+" · "+(p.author||p.name))}</option>`).join("")}</select></div></div>
+  <div class="note" style="margin:10px 0 0"><b id="vLen"></b></div>
+  <div class="note" style="margin:6px 0 0">Background is the one in Focus mode (🌓). Size 9:16 for Reels / Shorts.</div>
+  <div class="note" style="margin:6px 0 0">The video is recorded in real time with the recitation and word highlighting — keep this screen open until it finishes.</div>
   <div id="vProg"></div><button class="btn" id="vGo">● Record video</button>`);
-  const prev=async()=>{if(REC.on)return;const tp=await getPack(S.reciter);await drawReelFrame($("#vidC"),{ch,a:+$("#vA").value,tr:$("#vTr").value?await getPack($("#vTr").value):null,tm:tp?.data?.surahs?.[ch],t:null})};
-  ["vA","vB","vTr"].forEach(i=>$("#"+i).onchange=prev);stBind(prev,"reel");await prev();
-  // live preview of the animated background (no sound) while this sheet is open
-  const t0=performance.now();let lastF=0,busy=false;const pv=async now=>{const cv=$("#vidC");if(!cv||$("#sheet").classList.contains("hidden"))return;
-    if(!REC.on&&ST.anim&&!busy&&now-lastF>66){lastF=now;busy=true;try{const tp=packCache.get(S.reciter);await drawReelFrame(cv,{ch,a:+$("#vA").value,tr:$("#vTr").value?packCache.get($("#vTr").value)||null:null,tm:tp?.data?.surahs?.[ch],t:null,bgT:now-t0})}finally{busy=false}}
-    requestAnimationFrame(pv)};requestAnimationFrame(pv);
+  const len=async()=>{const tp=await getPack(S.reciter);const V=tp?.data?.surahs?.[ch]?.v;let a=+$("#vA").value,b=+$("#vB").value;if(b<a)[a,b]=[b,a];
+    const el=$("#vLen");if(!el)return;if(!V||!V[a-1]){el.textContent=taStr("No timing for this reciter");return}
+    const sec=Math.round(((V[b-1]?.[1]||V[a-1][1])-V[a-1][0])/1000+3.5);el.textContent=taStr(`Video length ≈ ${sec} sec`)};
+  const prev=async()=>{if(REC.on)return;const tp=await getPack(S.reciter);await drawReelFrame($("#vidC"),{ch,a:+$("#vA").value,tr:$("#vTr").value?await getPack($("#vTr").value):null,tm:tp?.data?.surahs?.[ch],t:null,st});len()};
+  ["vA","vB","vTr"].forEach(i=>$("#"+i).onchange=prev);await prev();
   $("#vGo").onclick=async()=>{
     if(REC.on){REC.stop&&REC.stop();return}
     let a=+$("#vA").value,b=+$("#vB").value;if(b<a)[a,b]=[b,a];
-    IMG.tr=$("#vTr").value||null;
-    try{await recordReel(ch,a,b,null,$("#vTr").value)}catch(e){console.error(e);toast("Video failed: "+(e.message||e));REC.on=false;updateAwake()}
+    try{await recordReel(ch,a,b,null,$("#vTr").value,st)}catch(e){console.error(e);toast("Video failed: "+(e.message||e));REC.on=false;updateAwake()}
   };
 }
 function layoutWords(x,words,maxW,size){
@@ -3038,16 +3039,16 @@ function layoutWords(x,words,maxW,size){
   words.forEach((t,j)=>{const ww=x.measureText(t).width;if(line.length&&w+sp+ww>maxW){lines.push({items:line,w});line=[];w=0}line.push({t,j,ww});w+=(line.length>1?sp:0)+ww});
   if(line.length)lines.push({items:line,w});return {lines,sp};
 }
-async function drawReelFrame(c,o){
-  const [W,H]=ST_VSIZES[ST.vsize]||ST_VSIZES.story;const ch=o.ch;const vs=core.verses[ch];
+async function drawReelFrame(c,o){const st=o.st||ST;
+  const [W,H]=ST_VSIZES[st.vsize]||ST_VSIZES.story;const ch=o.ch;const vs=core.verses[ch];
   let ai=o.a-1,wp=-1;
   if(o.t!=null&&o.tm){const V=o.tm.v||[];for(let i=o.a-1;i<V.length;i++){const z=V[i];if(z&&o.t>=z[0]&&o.t<z[1]){ai=i;for(const s of z[2]||[])if(o.t>=s[1])wp=s[0];break}if(z&&o.t>=z[1])ai=Math.min(i+1,o.b?o.b-1:i+1)}}
   if(o.b&&ai>o.b-1){ai=o.b-1;wp=1e9}
   ai=Math.max(0,Math.min(vs.length-1,ai));const key=vs[ai].k;
   o.wc=o.wc||{};if(!o.wc[key])o.wc[key]=await stWords(key);const ws=o.wc[key];
-  await stDraw(c,W,H,{ch,ai,words:ws.w,pos:ws.pos,end:false,tr:o.tr?.data?.[key]||null,trRtl:o.tr?.manifest?.lang==="urdu",wp,dots:o.b?{n:o.b-o.a+1,k:ai-(o.a-1)}:null,reciter:installed[S.reciter]?.name||"",t:o.t,bgT:o.bgT,alpha:o.alpha});
+  await stDraw(c,W,H,{ch,ai,words:ws.w,pos:ws.pos,end:false,tr:o.tr?.data?.[key]||null,trRtl:o.tr?.manifest?.lang==="urdu",wp,dots:o.b?{n:o.b-o.a+1,k:ai-(o.a-1)}:null,reciter:installed[S.reciter]?.name||"",t:o.t,bgT:o.bgT,alpha:o.alpha},st);
 }
-async function recordReel(ch,a,b,theme,trId){
+async function recordReel(ch,a,b,theme,trId,st){st=st||ST;
   const pid=S.reciter;const tp=await getPack(pid);const tm=tp?.data?.surahs?.[ch];
   if(!tm||!tm.v||!tm.v[a-1])throw new Error("no timing for this surah");
   if(!audioIdx[pid]?.[ch]){if(!tm.u)throw new Error("no audio");$("#vProg").innerHTML=`<div class="note">⬇ Downloading audio first…</div>`;await dlRetry(tm.u,`audio/${pid}/${ch}.mp3`,()=>{});(audioIdx[pid]||(audioIdx[pid]={}))[ch]=1;save("nq2_aud",audioIdx)}
@@ -3056,7 +3057,7 @@ async function recordReel(ch,a,b,theme,trId){
   // Load the file into memory first so seeking to the chosen ayah works.
   if(src.includes("_capacitor_file_")||window.__blobAll){const r=await fetch(src);if(!r.ok)throw new Error("audio file "+r.status);src=URL.createObjectURL(await r.blob())}
   const tr=trId?await getPack(trId):null;
-  const c=$("#vidC");const o={ch,a,b,theme,tr,tm,t:tm.v[a-1][0]};
+  const c=$("#vidC");const o={ch,a,b,theme,tr,tm,t:tm.v[a-1][0],st};
   try{await document.fonts.load("50px AmiriQuran")}catch(e){}
   await drawReelFrame(c,o);
   const el=new Audio();el.crossOrigin="anonymous";el.src=src;el.preload="auto";
@@ -3075,13 +3076,13 @@ async function recordReel(ch,a,b,theme,trId){
   const stopAll=()=>{if(stopped)return;stopped=true;cancelAnimationFrame(rafId);try{el.pause()}catch(e){}try{rec.state!=="inactive"&&rec.stop()}catch(e){}};
   REC.stop=stopAll;
   rec.start(500);if(ac.state==="suspended")await ac.resume();await el.play();
-  const END=ST.endcard?2800:0,FADE=ST.endcard?700:0;let endT0=0;const [VW,VH]=ST_VSIZES[ST.vsize]||ST_VSIZES.story;
+  const END=st.endcard?2800:0,FADE=st.endcard?700:0;let endT0=0;const [VW,VH]=ST_VSIZES[st.vsize]||ST_VSIZES.story;
   let played=false;const t0w=performance.now();
   const loop=()=>{const t=el.currentTime*1000;const pe=$("#vProg");if(t>startMs+300)played=true;
     if(!played&&(el.ended||performance.now()-t0w>4000)&&t<startMs+300){stopAll();REC.err="Audio did not start — try again";return}
     if(!endT0&&played&&(t>=endMs||el.ended)){if(!END){stopAll();return}endT0=performance.now();try{el.pause()}catch(e){}}
     if(endT0){const e=performance.now()-endT0;if(e>=END){stopAll();return}
-      stEndCard(c,VW,VH,{ch,a,b,reciter:installed[pid]?.name||"",t:endMs+e,alpha:Math.min(1,e/500,(END-e)/600)});
+      stEndCard(c,VW,VH,{ch,a,b,reciter:installed[pid]?.name||"",t:endMs+e,alpha:Math.min(1,e/500,(END-e)/600)},st);
       if(pe)pe.innerHTML=`<div class="bar" style="margin:10px 0"><i style="width:100%"></i></div><div style="text-align:center;font-size:12.5px;color:var(--muted)">Adding end card…</div>`}
     else{o.t=t;o.alpha=FADE?Math.min(1,Math.max(0,(t-startMs)/FADE)):null;drawReelFrame(c,o);const p=Math.min(1,(t-startMs)/(endMs-startMs));
       if(pe)pe.innerHTML=`<div class="bar" style="margin:10px 0"><i style="width:${Math.round(p*100)}%"></i></div><div style="text-align:center;font-size:12.5px;color:var(--muted)">Recording ${fmt(t-startMs)} / ${fmt(endMs-startMs)}</div>`}
@@ -4508,7 +4509,25 @@ const ST_BGS=[
  ["parch","Parchment",0,(x,W,H)=>{x.fillStyle="#f3ead8";x.fillRect(0,0,W,H)}],
  ["green","Classic green",1,(x,W,H)=>{x.fillStyle="#1f4d3f";x.fillRect(0,0,W,H)}],
  ["night","Classic night",1,(x,W,H)=>{x.fillStyle="#101614";x.fillRect(0,0,W,H)}],
- ["photo","📷 My photo",1,null]];
+ ["photo","📷 My photo",1,null],
+ // v20.3: Focus-mode backgrounds, used only by the reel (not shown in the image style list)
+ ["fc-normal","Focus · normal",0,(x,W,H)=>{x.fillStyle="#f3ead8";x.fillRect(0,0,W,H)}],
+ ["fc-paper","Focus · paper",0,(x,W,H)=>{x.fillStyle="#f3e9cf";x.fillRect(0,0,W,H)}],
+ ["fc-night","Focus · night",1,(x,W,H)=>{x.fillStyle="#0c1613";x.fillRect(0,0,W,H)}],
+ ["fc-lantern","Focus · masjid lanterns",1,(x,W,H)=>{stLin(x,W,H,["#1b130b","#0a0705"],90);stGlow(x,W*0.5,H*0.04,W*0.75,"rgba(122,84,32,.55)");stGlow(x,W*0.5,H*1.02,W*0.8,"rgba(74,50,21,.35)");
+   const u=W/400;fcLantern(x,30*u,H*0.075,20*u,0.7*u);fcLantern(x,370*u,H*0.075,56*u,0.6*u);fcArch(x,W,H)}],
+ ["fc-medal","Focus · gold circle",1,(x,W,H)=>{stLin(x,W,H,["#120c07","#070504"],90);stGlow(x,W*0.5,0,W*0.8,"rgba(90,61,24,.4)");const cx=W/2,cy=H*0.43,r=W*0.47;
+   stGlow(x,cx,cy,r*1.45,"rgba(201,164,79,.13)");x.fillStyle="#24160b";x.beginPath();x.arc(cx,cy,r,0,7);x.fill();
+   x.strokeStyle="rgba(216,181,98,.65)";x.lineWidth=W*0.006;x.beginPath();x.arc(cx,cy,r*0.975,0,7);x.stroke()}]];
+function fcLantern(x,cx,top,len,sc){x.save();x.strokeStyle="rgba(201,164,79,.55)";x.lineWidth=Math.max(1,sc);x.beginPath();x.moveTo(cx,top-len*3);x.lineTo(cx,top+len);x.stroke();
+  x.translate(cx,top+len);x.scale(sc,sc);stGlow(x,0,40,34,"rgba(242,192,102,.18)");x.lineWidth=1.5;x.strokeStyle="#d9b765";
+  x.fillStyle="#3a2a14";x.beginPath();x.moveTo(-9,0);x.lineTo(9,0);x.lineTo(16,12);x.lineTo(-16,12);x.closePath();x.fill();x.stroke();
+  x.fillStyle="rgba(245,199,106,.22)";stRound(x,-15,12,30,46,7);x.fill();x.stroke();
+  x.globalAlpha=.6;x.lineWidth=.8;x.beginPath();x.moveTo(-15,24);x.lineTo(15,24);x.moveTo(-15,46);x.lineTo(15,46);x.moveTo(0,12);x.lineTo(0,58);x.stroke();x.globalAlpha=1;
+  x.lineWidth=1.5;x.fillStyle="#3a2a14";x.beginPath();x.moveTo(-12,58);x.lineTo(12,58);x.lineTo(0,72);x.closePath();x.fill();x.stroke();x.restore()}
+function fcArch(x,W,H){const y0=H*0.8,h=H-y0,u=W/400,v=h/200;x.save();x.fillStyle="rgba(0,0,0,.35)";x.beginPath();x.moveTo(0,H);x.lineTo(0,y0+120*v);x.lineTo(70*u,y0+120*v);x.lineTo(70*u,y0+95*v);
+  x.quadraticCurveTo(110*u,y0+40*v,150*u,y0+95*v);x.lineTo(150*u,y0+120*v);x.lineTo(250*u,y0+120*v);x.lineTo(250*u,y0+95*v);x.quadraticCurveTo(290*u,y0+40*v,330*u,y0+95*v);x.lineTo(330*u,y0+120*v);x.lineTo(W,y0+120*v);x.lineTo(W,H);x.closePath();x.fill();
+  x.strokeStyle="rgba(201,164,79,.35)";x.lineWidth=1.5*u;x.beginPath();x.moveTo(150*u,H);x.lineTo(150*u,y0+110*v);x.quadraticCurveTo(200*u,y0-10*v,250*u,y0+110*v);x.lineTo(250*u,H);x.stroke();x.restore()}
 async function stPaintBg(x,W,H,t,st){st=st||ST;const b=ST_BGS.find(q=>q[0]===st.bg)||ST_BGS[0];
   if(b[0]==="photo"){const im=await stLoadPhoto();x.fillStyle="#222";x.fillRect(0,0,W,H);
     if(im){const zoom=t==null||!st.anim?1:1+0.06*((t/1000)%20)/20;const s=Math.max(W/im.width,H/im.height)*zoom;const w=im.width*s,h=im.height*s;
@@ -4557,7 +4576,7 @@ function stLayout(x,words,maxW,size,fam){x.font=`${size}px ${fam}, AmiriQuran, s
   words.forEach((t,j)=>{const ww=x.measureText(t).width;if(line.length&&w+sp+ww>maxW){lines.push({items:line,w});line=[];w=0}line.push({t,j,ww});w+=(line.length>1?sp:0)+ww});if(line.length)lines.push({items:line,w});return {lines,sp}}
 async function stWords(key){const v=verseByKey(key);if(ST.script==="indopak"||ST.script==="qpc"){try{const p=await getPack("script-"+ST.script);const w=p?.data?.[key];if(w&&w.length)return {w:w.map((x,j)=>AR_BAD.test(x)?arFix(v.w[j]||""):arFix(x)),pos:v.p}}catch(e){}}return {w:v.w,pos:v.p}}
 // thumbnails + controls shared by image and reel sheets
-function stThumbs(){return `<div class="stbgs" id="stBgs">${ST_BGS.map(b=>`<button class="stbg ${ST.bg===b[0]?"on":""}" data-bg="${b[0]}"><canvas width="66" height="88" data-th="${b[0]}"></canvas><small>${esc(b[1])}</small></button>`).join("")}</div>`}
+function stThumbs(){return `<div class="stbgs" id="stBgs">${ST_BGS.filter(b=>!b[0].startsWith("fc-")).map(b=>`<button class="stbg ${ST.bg===b[0]?"on":""}" data-bg="${b[0]}"><canvas width="66" height="88" data-th="${b[0]}"></canvas><small>${esc(b[1])}</small></button>`).join("")}</div>`}
 async function stPaintThumbs(){for(const cv of document.querySelectorAll("canvas[data-th]")){const x=cv.getContext("2d");const k=cv.dataset.th;
   if(k==="photo"&&!ST.hasPhoto){x.fillStyle="#e9e2d2";x.fillRect(0,0,66,88);x.font="26px sans-serif";x.textAlign="center";x.fillText("📷",33,54);continue}
   await stPaintBg(x,66,88,null,Object.assign({},ST,{bg:k,anim:false}))}}
@@ -4860,6 +4879,7 @@ $("#fcW").onclick=()=>{if(!cur||!cur.wbw){toast("Word-by-word: add a word-by-wor
 $("#fcM").onclick=()=>{S.fcMem=!S.fcMem;saveSet();if(!S.fcMem)document.querySelectorAll(".w.rev").forEach(w=>w.classList.remove("rev"));fcApply();toast(S.fcMem?"👁 Memorize: words are hidden — tap a word to see it, or recite and check":"Memorize off")};
 $("#fcBgB").onclick=()=>{const o=["","paper","night","lantern","medal"];S.fcBg=o[(o.indexOf(S.fcBg||"")+1)%o.length];saveSet();if(cur)cur.fcP=null;fcApply();toast(S.fcBg==="paper"?"Background: paper":S.fcBg==="night"?"Background: night":S.fcBg==="lantern"?"Background: masjid lanterns":S.fcBg==="medal"?"Background: gold circle":"Background: normal")};
 $("#fcPg").onclick=()=>{if(!FR||!cur)return;const k=curKey();FR.pl.fview="page";save(pk("plans"),plans);frStart(FR.pl,k||cur.ch+":1",FR.item,"page")};
+$("#fcRec").onclick=()=>{if(!cur||!cur.verses)return;if(playing())au.pause();const a=Math.max(0,cur.idx)+1;videoSheet(cur.ch+":"+a,a)};
 $("#fcNextB").onclick=()=>fcStep(1);$("#fcPrevB").onclick=()=>fcStep(-1);
 $("#fcA").onclick=()=>{S.fcSize=((S.fcSize??1)+1)%3;saveSet();if(cur)cur.fcP=null;fcFit();toast(["Text size: large","Text size: very large","Text size: largest"][S.fcSize])};
 $("#fcExp").onclick=()=>{const p=$(".player");p.classList.toggle("fcopen");$("#fcExp").textContent=p.classList.contains("fcopen")?"▾":"▴"};
@@ -5111,12 +5131,10 @@ async function barShare(){let k,a,b,ch;
   k=ch+":"+a;const rng=b>a;const v=verseByKey(k);
   setSheet(`<h2>↗ Share · ${esc(chName(ch))} ${ch}:${a}${rng?"–"+b:""}</h2><div class="ar" style="font-size:22px;text-align:center">${esc((v?.w||[]).slice(0,10).join(" "))}${v&&v.w.length>10?"…":""}</div>
   <div class="mlist"><button data-bs="img"><i>🖼</i><span><b>Image</b><small>Ayah ${a} with meaning — choose background & size</small></span></button>
-  <button data-bs="reel"><i>🎬</i><span><b>Reel video</b><small>With recitation${rng?` · ayahs ${a}–${b}`:""}</small></span></button>
   <button data-bs="text"><i>💬</i><span><b>Text</b><small>Arabic + meaning, for WhatsApp</small></span></button>
   <button data-bs="copy"><i>📋</i><span><b>Copy</b></span></button></div>`);
   $("#sheet").onclick=async e=>{const t=e.target.closest("[data-bs]");if(!t)return;const m=t.dataset.bs;
     if(m==="img"){shareImage(k);return}
-    if(m==="reel"){videoSheet(k,b);return}
     const trs=Object.values(installed).filter(p=>p.type==="translation"&&S.tr.includes(p.id));const keys=[];for(let x=a;x<=b;x++)keys.push(ch+":"+x);
     const parts=[];for(const kk of keys){const vv=verseByKey(kk);let tx=(vv?.w||[]).join(" ")+" ﴿"+arNum(+kk.split(":")[1])+"﴾";for(const p of trs){try{const pk2=await getPack(p.id);if(pk2?.data?.[kk])tx+="\n"+pk2.data[kk]}catch(err){}}parts.push(tx)}
     const txt=parts.join("\n\n")+`\n\n— ${chName(ch)} ${ch}:${a}${rng?"–"+b:""} · Noor Quran`;
@@ -5324,7 +5342,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-mplay]");i
 
 TA_RULES.push([/^↩ Read skipped · (.+)$/,"↩ விட்டதை ஓது · $1"],[/^↩ Skipped: (.+)$/,"↩ விட்டது: $1"],[/^⏭ Continue · (.+)$/,"⏭ தொடர் · $1"]);
 Object.assign(TA_MAP,{"🎙 Reciter (qari) for this plan":"🎙 இந்த plan-க்கான காரி","Same as Listen tab":"Listen tab-இல் உள்ள அதே காரி","Add more reciters in 🎧 Listen → Change to give each plan a different reciter.":"ஒவ்வொரு plan-க்கும் வேறு காரி வேண்டுமென்றால், 🎧 Listen → Change மூலம் மேலும் காரிகளைச் சேர்க்கவும்.","✨ 99 Names":"✨ 99 பெயர்கள்","📊 Count my reading (without audio)":"📊 என் ஓதலை எண்ணு (ஆடியோ இல்லாமல்)","Automatic — counts ayahs as I read them on screen":"தானாக — திரையில் ஓதுவதை எண்ணும்","Tap mode — I tap ✓ Next after each ayah":"Tap முறை — ✓ அடுத்தது அழுத்துவேன்","Off — only what I mark myself":"நிறுத்து — நான் குறிப்பதை மட்டும்","Any time: long-press an ayah number → ✓ Read up to here.":"எப்போதும்: ஆயத் எண்ணை நீண்ட நேரம் அழுத்துங்கள் → ✓ இங்கே வரை ஓதினேன்.","✓ Read up to here":"✓ இங்கே வரை ஓதினேன்","From ayah":"ஆயத்","✓ Mark as read":"✓ ஓதியதாகக் குறி","From ayah 1":"ஆயத் 1 முதல்","Only this ayah":"இந்த ஆயத் மட்டும்","✓ Already counted":"✓ ஏற்கனவே எண்ணப்பட்டது","Tip: long-press the ayah number → ✓ Read up to here":"குறிப்பு: ஆயத் எண்ணை நீண்ட நேரம் அழுத்துங்கள் → ✓ இங்கே வரை ஓதினேன்"});
-TA_MAP["✓ Next"]="✓ அடுத்தது";TA_RULES.push([/^Same as Listen tab \((.+)\)$/,"Listen tab-இல் உள்ள அதே காரி ($1)"]);TA_RULES.push([/^· (\d+) today$/,"· இன்று $1"],[/^to (\d+)$/,"$1 வரை"],[/^(.+) · up to ayah$/,"$1 · இந்த ஆயத் வரை:"],[/^✓ (.+) completed · (\d+) ayahs today$/,"✓ $1 முடிந்தது · இன்று $2 ஆயத்கள்"]);
+TA_MAP["✓ Next"]="✓ அடுத்தது";Object.assign(TA_MAP,{"Record reel":"Reel பதிவு செய்","Background is the one in Focus mode (🌓). Size 9:16 for Reels / Shorts.":"Focus mode-ல உள்ள background (🌓) வரும். Size 9:16 — Reels / Shorts-க்கு.","No timing for this reciter":"இந்த காரிக்கு timing இல்லை"});TA_RULES.push([/^Video length ≈ (\d+) sec$/,"வீடியோ நீளம் ≈ $1 வினாடி"]);TA_RULES.push([/^Same as Listen tab \((.+)\)$/,"Listen tab-இல் உள்ள அதே காரி ($1)"]);TA_RULES.push([/^· (\d+) today$/,"· இன்று $1"],[/^to (\d+)$/,"$1 வரை"],[/^(.+) · up to ayah$/,"$1 · இந்த ஆயத் வரை:"],[/^✓ (.+) completed · (\d+) ayahs today$/,"✓ $1 முடிந்தது · இன்று $2 ஆயத்கள்"]);
 TA_RULES.push([/^(\d+) ayahs · (\d+) new will be counted$/,"$1 ஆயத்கள் · $2 புதிதாக எண்ணப்படும்"],[/^✓ (\d+) ayahs counted · today (\d+)$/,"✓ $1 ஆயத்கள் எண்ணப்பட்டன · இன்று $2"]);
 Object.assign(TA_MAP,{"✓ Skipped ayahs done — tap ⏭ to continue the plan":"✓ விட்ட ஆயத்கள் முடிந்தன — திட்டத்தை தொடர ⏭ தொடுங்கள்","✓ Saved — read ayahs are counted":"✓ சேமிக்கப்பட்டது — ஓதிய ஆயத்கள் கணக்கில்"});
 Object.assign(TA_MAP,{"🎧 Listening reciter": "🎧 கேட்கும் இமாம்", "Only for Listen and playlists. The reader keeps its own reciter for word highlighting.": "Listen, playlist-களுக்கு மட்டும். Reader தன் இமாமையே வார்த்தை highlight-க்கு வைத்திருக்கும்.", "More reciters": "மேலும் இமாம்கள்", "Word timing is not needed for listening — every reciter here works. Tap to add (small download).": "கேட்பதற்கு வார்த்தை timing தேவையில்லை — இங்குள்ள எல்லா இமாம்களும் வேலை செய்யும். சேர்க்கத் தொடுங்கள் (சிறிய download).", "Adding reciter…": "இமாம் சேர்க்கப்படுகிறது…", "Reciter": "இமாம்", "Change": "மாற்று","New playlist": "புதிய playlist", "Edit playlist": "Playlist-ஐ மாற்று", "Name": "பெயர்", "Surahs and ayahs": "சூராக்கள், ஆயத்கள்", "Nothing added yet — search above.": "இன்னும் எதுவும் சேர்க்கவில்லை — மேலே தேடுங்கள்.", "Or start from": "அல்லது இதிலிருந்து தொடங்கு", "Loop the playlist": "Playlist-ஐ மீண்டும் ஓட்டு", "Start again after the last item": "கடைசி item முடிந்ததும் மீண்டும் தொடங்கும்", "Gap between items": "Item-களுக்கு இடையே இடைவெளி", "Short pause before the next item": "அடுத்த item-க்கு முன் சிறு இடைவெளி", "Sleep timer": "Sleep timer", "Stop after a set time (when you press ▶)": "குறித்த நேரத்தில் நிறுத்தும் (▶ அழுத்தும்போது)", "Create playlist": "Playlist உருவாக்கு", "Save": "சேமி", "Delete": "நீக்கு", "Quick start · ready-made": "விரைவு தொடக்கம் · தயாரானவை", "Before sleep": "தூங்கும் முன்", "Morning protection": "காலை பாதுகாப்பு", "Ruqyah": "ருக்யா", "Juz Amma": "ஜுஸ் அம்மா", "Loop": "Loop", "Sleep": "Sleep", "Ayat al-Kursi": "ஆயத்துல் குர்ஸீ", "Last 2 ayahs of Al-Baqarah": "அல்-பகரா கடைசி 2 ஆயத்கள்", "Delete playlist": "Playlist-ஐ நீக்கு", "Drag ⋮⋮ to change the order · ×3 = play that item 3 times": "⋮⋮ இழுத்து வரிசையை மாற்றுங்கள் · ×3 = அந்த item 3 முறை ஓடும்", "Add at least one surah or ayah range": "குறைந்தது ஒரு சூரா அல்லது ஆயத் வரம்பைச் சேருங்கள்", "✓ Playlist created": "✓ Playlist உருவாக்கப்பட்டது", "✓ Playlist saved": "✓ Playlist சேமிக்கப்பட்டது", "Delete this playlist?": "இந்த playlist-ஐ நீக்கவா?","Loading audio…":"ஆடியோ ஏற்றப்படுகிறது…","Recite Bismillah before a surah when the reciter's audio does not have it":"காரியின் ஆடியோவில் பிஸ்மில்லாஹ் இல்லாத சூராக்களுக்கு முன் பிஸ்மில்லாஹ் ஓது","The number (×3, ×100…) is how many times to say it. The audio recites it once.":"எண் (×3, ×100…) = எத்தனை முறை சொல்ல வேண்டும். ஆடியோ ஒரு முறை மட்டும் ஓதும்.","The number (×3, ×100…) is how many times to say it. The audio recites it once. Adhkar with the evening wording (Amsayna…) have no audio, so Play all skips them.":"எண் (×3, ×100…) = எத்தனை முறை சொல்ல வேண்டும். ஆடியோ ஒரு முறை மட்டும் ஓதும். மாலை வாசகம் (அம்ஸைனா…) உள்ள திக்ருகளுக்கு ஆடியோ இல்லை; ▶ அனைத்தும் அவற்றைத் தவிர்க்கும்.","No audio for the evening wording — read it from the text":"மாலை வாசகத்துக்கு ஆடியோ இல்லை — உரையைப் பார்த்து ஓதுங்கள்","Last 3 ayahs of Al-Hashr":"அல்-ஹஷ்ர் கடைசி 3 ஆயத்கள்","Go":"போ","Type a number, or tap one. Gold = read.":"எண்ணை தட்டச்சு செய்யுங்கள் அல்லது தொடுங்கள். தங்கம் = ஓதியது.","Type an ayah number":"ஆயத் எண்ணை தட்டச்சு செய்யுங்கள்","No such surah":"அந்த சூரா இல்லை"});
