@@ -360,8 +360,8 @@ jobs:
           import java.util.Date;
           import java.util.Locale;
 
-          // Prayer widget: the current prayer with the time left to pray it (until the next time),
-          // or between sunrise and Dhuhr the next prayer with a countdown. Small date + Hijri date on top.
+          // Prayer widget: Fajr with the time left until sunrise; Dhuhr, Asr, Maghrib, Isha with a 1-hour countdown
+          // from the adhan; at other times the next prayer with a countdown. Small date + Hijri date on top.
           public class NoorPrayerWidget extends AppWidgetProvider {
               private static final int FLAG_IMMUTABLE = 67108864;
 
@@ -391,6 +391,7 @@ jobs:
                       String lNext = lbl == null ? "Next:" : lbl.optString("next", "Next:");
                       String lLeft = lbl == null ? "Time left to pray" : lbl.optString("left", "Time left to pray");
                       String lIn = lbl == null ? "in" : lbl.optString("lin", "in");
+                      String lHr = lbl == null ? "1 hour after adhan" : lbl.optString("hr", "1 hour after adhan");
                       JSONArray days = pt.optJSONArray("days");
                       String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(now));
                       JSONObject cur = null, next = null;
@@ -414,11 +415,19 @@ jobs:
                       }
                       if (next != null) {
                           endAt = next.optLong("t", 0);
-                          if (cur != null && !"sunrise".equals(cur.optString("k"))) {
-                              // inside a prayer's time: count down until the next time begins
+                          String ck = cur == null ? "" : cur.optString("k");
+                          // the other prayers: count down 1 hour from the adhan (or until the next time, if that comes first)
+                          long hrEnd = cur == null ? 0 : Math.min(cur.optLong("t", 0) + 3600000L, endAt);
+                          if (cur != null && "fajr".equals(ck)) {
+                              // Fajr: count down until sunrise
                               title = cur.optString("n") + " " + lNow;
                               sub = lNext + " " + next.optString("n") + " " + next.optString("h");
                               left = lLeft;
+                          } else if (cur != null && !"sunrise".equals(ck) && now < hrEnd) {
+                              endAt = hrEnd;
+                              title = cur.optString("n") + " " + lNow;
+                              sub = lNext + " " + next.optString("n") + " " + next.optString("h");
+                              left = lHr;
                           } else {
                               // after sunrise (no prayer due): count down to the next prayer
                               title = lNext + " " + next.optString("n");
