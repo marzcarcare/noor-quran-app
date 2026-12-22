@@ -419,18 +419,18 @@ jobs:
                           // the other prayers: count down 1 hour from the adhan (or until the next time, if that comes first)
                           long hrEnd = cur == null ? 0 : Math.min(cur.optLong("t", 0) + 3600000L, endAt);
                           if (cur != null && "fajr".equals(ck)) {
-                              // Fajr: count down until sunrise
+                              // Fajr: count down until sunrise (just the prayer name and its time, no "Next")
                               title = cur.optString("n") + " " + lNow;
-                              sub = lNext + " " + next.optString("n") + " " + next.optString("h");
+                              sub = cur.optString("h");
                               left = lLeft;
                           } else if (cur != null && !"sunrise".equals(ck) && now < hrEnd) {
                               endAt = hrEnd;
                               title = cur.optString("n") + " " + lNow;
-                              sub = lNext + " " + next.optString("n") + " " + next.optString("h");
+                              sub = cur.optString("h");
                               left = lHr;
                           } else {
                               // after sunrise (no prayer due): count down to the next prayer
-                              title = lNext + " " + next.optString("n");
+                              title = next.optString("n");
                               sub = next.optString("h");
                               left = lIn;
                           }
