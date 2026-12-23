@@ -321,7 +321,7 @@ body.fontB .ar,body.fontB .wa,body.fontB .mppage,body.fontB .adk .ra,body.fontB 
 .sunav{display:flex;justify-content:space-between;margin-top:22px}.sunav .sb{padding:12px 22px;font-size:15px}
 </style>
 <style>
-#tapNext{position:absolute;right:14px;bottom:150px;z-index:6;display:none;align-items:center;gap:8px;border:0;border-radius:28px;padding:13px 20px;font-size:16px;font-weight:700;background:#1f5d4a;color:#fff;box-shadow:0 6px 18px #0004}#tapNext small{font-weight:500;opacity:.85;font-size:12px}body.tapmode #reader #tapNext{display:flex}body.focus #tapNext,body.rplay #tapNext{display:none!important}.upto .row2{display:flex;gap:8px;align-items:center;margin:10px 0}.upto input{width:90px;font-size:18px;padding:8px;border-radius:10px;border:1px solid var(--gold);text-align:center}.ayn{cursor:pointer;background:none}.ayn.rd{background:#d9eee4;border-color:#3c9a73;color:#1f5d4a}body.dark .ayn.rd{background:#1f4d3f;color:#bfe8d4}
+#tapNext{position:absolute;right:14px;bottom:150px;z-index:6;display:none;align-items:center;gap:8px;border:0;border-radius:28px;padding:13px 20px;font-size:16px;font-weight:700;background:#1f5d4a;color:#fff;box-shadow:0 6px 18px #0004}#tapNext small{font-weight:500;opacity:.85;font-size:12px}body.tapmode #reader #tapNext{display:flex}body.focus #tapNext,body.audplay #tapNext{display:none!important}.upto .row2{display:flex;gap:8px;align-items:center;margin:10px 0}.upto input{width:90px;font-size:18px;padding:8px;border-radius:10px;border:1px solid var(--gold);text-align:center}.ayn{cursor:pointer;background:none}.ayn.rd{background:#d9eee4;border-color:#3c9a73;color:#1f5d4a}body.dark .ayn.rd{background:#1f4d3f;color:#bfe8d4}
 .smap{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-top:10px}
 .sm{position:relative;border:1.5px solid var(--line);border-radius:10px;padding:6px 2px;background:linear-gradient(0deg,#9fd6bd var(--p,0%),var(--bg) var(--p,0%));min-height:46px}
 .sm.full{background:#3c9a73;border-color:#3c9a73;color:#fff}.sm.full small{color:#e8f6ef}
@@ -1587,7 +1587,8 @@ function uptoSheet(i){
 }
 $("#verses").addEventListener("click",e=>{if(e.target.closest("details.fn"))e.stopPropagation()},true);
 $("#verses").addEventListener("contextmenu",e=>{const b=e.target.closest('[data-act="read"]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();const el=b.closest(".ay");if(!el)return;uptoLp=Date.now();uptoSheet(+el.dataset.i)},true);
-["play","pause","ended"].forEach(ev=>au.addEventListener(ev,()=>document.body.classList.toggle("rplay",!au.paused)));
+// v20.6: body class renamed from "rplay" — that name is also the small ▶ button style (green text), so the whole page turned green while playing (unreadable in dark mode)
+["play","pause","ended"].forEach(ev=>au.addEventListener(ev,()=>document.body.classList.toggle("audplay",!au.paused)));
 // v15.0.22: show ✓ on the ayah number as soon as it is counted automatically (no full re-render, so nothing jumps)
 function tickAyah(i,k){const b=cur&&cur.els&&cur.els[i]&&cur.els[i].querySelector(".ayn");if(!b||b.classList.contains("rd")||!isRead(k))return;b.classList.add("rd");b.textContent=k+" ✓";updTapN()}
 function applyReadMode(){document.body.classList.toggle("tapmode",S.readCount==="tap");updTapN()}
