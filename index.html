@@ -5403,7 +5403,7 @@ async function vbrIndex(blob){
 }
 function vbrWrap(el){
   if(!el||el.__vbr)return;const V=el.__vbr={ix:null,base:0,busy:false,run:false,hook:null,logical:"",tok:0,slice:null,pend:null};
-  const nPlay=el.play.bind(el),nPause=el.pause.bind(el);V.nPlay=nPlay;
+  const nPlay=el.play.bind(el),nPause=el.pause.bind(el);V.nPlay=nPlay;V.nPause=nPause;
   el.play=()=>{if(V.busy){V.run=true;return Promise.resolve()}return nPlay()};
   el.pause=()=>{if(V.busy){V.run=false;return}nPause()};
   const PD=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,"paused");
@@ -5425,6 +5425,8 @@ function vbrWrap(el){
   // place but the player's clock no longer matches it, so the highlight lands on another word. Note the exact place at
   // pause; when playing again after a long pause (and no jump was asked for meanwhile), jump back to it exactly.
   el.addEventListener("pause",()=>{if(!V.busy&&V.ix)V.pz={t:nct()+V.base,at:Date.now()}});
+  // v20.7: what the app last heard — play (1) or pause (0); events swallowed during a jump never reach here
+  V.seen=0;el.addEventListener("play",()=>{if(!V.busy)V.seen=1});el.addEventListener("pause",()=>{if(!V.busy)V.seen=0});
   el.addEventListener("playing",()=>{const p=V.pz;V.pz=null;if(!p||V.busy||!V.ix||Date.now()-p.at<8000)return;vbrJump(el,p.t)});
 }
 function vbrReset(el){const V=el.__vbr;V.tok++;V.ix=null;V.base=0;V.busy=false;V.pend=null;V.pz=null;V.building=false;V.logical="";if(V.slice){URL.revokeObjectURL(V.slice);V.slice=null}}
@@ -5446,9 +5448,14 @@ function vbrJump(el,t){
   const done=ok=>{if(V.tok!==tok)return;V.hook=null;V.busy=false;if(old)URL.revokeObjectURL(old);
     if(!ok){V.base=0;V.ix=null;VBR_D.src.set.call(el,V.logical);try{nct0(el,t)}catch(e){}if(V.run)V.nPlay().catch(()=>{})}
     el.dispatchEvent(new Event("seeked"));el.dispatchEvent(new Event("timeupdate"));
-    // play()/pause() asked for during the swap: now tell the app, as the player itself would have
-    if(V.run&&!V.was&&!PDp(el)){el.dispatchEvent(new Event("play"));el.dispatchEvent(new Event("playing"))}
-    else if(!V.run&&V.was)el.dispatchEvent(new Event("pause"))};
+    // play()/pause() asked for during the swap: now tell the app, as the player itself would have.
+    // v20.7: go by what the app last heard (V.seen), not by the state when the jump began — a "play" that was still on its
+    // way when the jump started was swallowed, so the ▶ button, lock screen and notification stayed on "paused" while playing.
+    // A pause asked for during the jump must also stop the sound: the jump starts the new piece playing ("some phones…"),
+    // and it went on playing after a pause tap.
+    const np=PDp(el);
+    if(V.run&&V.seen!==1&&!np){el.dispatchEvent(new Event("play"));el.dispatchEvent(new Event("playing"))}
+    else if(!V.run){if(!np)V.nPause();else if(V.seen===1)el.dispatchEvent(new Event("pause"))}};
   const onMeta=()=>{if(V.tok!==tok)return;V.hook=null;
     el.playbackRate=rate;if(V.run&&PDp(el))V.nPlay().then(()=>done(true)).catch(()=>done(true));else if(V.run)setTimeout(()=>done(true),0);else done(true)};
   const onErr=()=>{if(V.tok!==tok)return;V.hook=null;logErr("vbr jump failed");done(false)};
